@@ -67,6 +67,7 @@ D1 is the initial pilot database, not an unconditional forever choice. Review it
 - [Wrangler configuration](wrangler.toml)
 - [Architecture decisions](ARCHITECTURE.md)
 - [Deployment and database operations](OPERATIONS.md)
+- [D1 backup and restore runbook](BACKUP_RUNBOOK.md)
 - [Dependency-free secret scanner](secret-scan.mjs)
 - [Worker security smoke tests](worker.test.mjs)
 - [Publication guard tests](publication-guard.test.mjs)
