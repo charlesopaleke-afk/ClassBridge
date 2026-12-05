@@ -22,18 +22,21 @@ This roadmap is outcome-based. Set dates after confirming the pilot school, data
 - [x] Document the Better Auth/D1 compatibility spike, migration boundary and security test matrix in `AUTH_SPIKE.md`.
 - [x] Add a minimal root package manifest and lockfile for dependency-free security checks.
 - [x] Add a dependency-free secret scanner with self-tests and fail-closed explicit scan targets.
-- [x] Add Node built-in Worker route/security smoke tests for health, method rejection, unknown routes, error redaction, bodyless `HEAD` responses and security headers on rejected/missing routes (24/24 tests pass in GitHub Actions).
+- [x] Add Node built-in Worker route/security smoke tests for health, method rejection, unknown routes, error redaction, bodyless `HEAD` responses and security headers on rejected/missing routes (34 tests are now covered by the suite; latest CI result is pending verification).
 - [x] Add GitHub Actions CI for pushes and pull requests: Node 22, locked dependency install, full test suite and secret scan. First hosted run is pending.
 - [x] Identify Wrangler 4.171.0 as the stable npm release observed on 2026-12-05; registry installation and lockfile generation remain blocked by npm DNS resolution (`EAI_AGAIN`).
-- [x] Add a database migration test suite using Node's built-in SQLite module; the complete five-migration chain, migration markers, foreign-key integrity, publication triggers and score edit-stage triggers are covered in CI (24/24 tests total expected after the latest CI run).
+- [x] Add a database migration test suite using Node's built-in SQLite module; the complete five-migration chain, migration markers, foreign-key integrity, publication triggers and score edit-stage triggers are covered in CI (34 tests total after adding school authorization coverage; latest CI result is pending verification).
 - [x] Add migration `0004_publication_version_guard.sql` so a result sheet cannot become published without a matching immutable publication version.
 - [x] Add migration `0005_score_edit_stage_guard.sql` to permit score insert/update/delete only in draft, changes-requested and reopened stages; regression tests cover all editable and locked stages.
 - [ ] Review and apply migration 0004 to the dedicated D1 database after confirming backup/rollback readiness.
 - [ ] Add a package-managed Wrangler build/deploy pipeline with a verified lockfile; current Worker has no Wrangler package and must not import Better Auth until bundling is verified.
 - [ ] Implement and run Better Auth + Worker + D1 compatibility spike, including batch rollback, timeout/retry and failure behavior.
 - [ ] Select transactional email provider and verify sending domain before live verification/reset emails.
+- [x] Add dependency-free server-side authorization primitives: resolve active school membership from authenticated profile + selected school, then enforce role permissions; deny unknown roles and inactive/cross-school memberships.
+- [x] Add regression tests for tenant isolation and role separation (teacher entry/submission, principal review/approval, school-admin publication, parent/student restrictions).
+- [ ] Integrate authorization primitives with the authenticated Worker request context after Better Auth packaging and session validation are complete.
+- [ ] Add resource-level parent-child and teacher-assignment scope checks; role permission alone is not sufficient to read a student or class record.
 - Implement authentication, profiles, school and membership model.
-- Implement server/database authorization and tenant boundaries.
 - Add migrations, synthetic seed data, automated tests and audit infrastructure.
 - [x] Document the D1 backup/restore runbook and verify the dedicated R2 bucket is currently empty; an export job completed but no durable archive has been retained.
 - [ ] Implement encrypted D1 export retention in R2 and pass an isolated restore test.
