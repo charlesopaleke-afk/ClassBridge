@@ -15,6 +15,22 @@ Last updated: 2026-12-05
 
 The Worker has D1 binding `DB` and R2 binding `BACKUPS`. The `/health` endpoint checks the database connection and migration version. The D1 schema now contains the initial academic setup and assessment/results tables. Database triggers enforce key result scope and score rules, valid lifecycle transitions, append-only events and immutable published snapshots. The runtime health URL still needs an external request test.
 
+## Secret boundary and API key policy
+
+The browser is an untrusted public environment. **No private API key or privileged credential may be shipped in the ClassBridge frontend bundle.** This includes API secrets, service-role keys, database credentials, auth signing secrets, email-provider keys and R2 credentials. Build-time frontend environment variables are public once compiled; prefixes such as `VITE_`, `NEXT_PUBLIC_` and `REACT_APP_` do not make secrets safe.
+
+The intended trust boundary is:
+
+1. Browser sends requests to the ClassBridge Worker over HTTPS.
+2. Worker validates the session, request origin, input and authorization.
+3. Worker derives the active school from verified membership records; it does not trust a client-supplied school ID.
+4. Worker accesses D1/R2 or calls third-party services using server-side bindings and secrets.
+5. Worker returns only the minimum data the caller is authorized to receive.
+
+Store credentials using Cloudflare Worker secrets, never in source files, frontend configuration, `wrangler.toml`, logs or API responses. A frontend may use a provider's publishable key only when the provider explicitly defines it as public and it has no privileged permissions. Do not expose a provider's admin API or service-role key.
+
+Before every frontend release, scan source and production build output (including source maps) for secrets. Add automated secret scanning to the eventual build/release workflow. Rotate credentials immediately if exposure is suspected. See [SECURITY.md](SECURITY.md).
+
 ## Tenancy model
 
 The pilot uses one D1 database with multiple schools represented by separate `schools` rows. Every school-owned record carries `school_id`. Composite foreign keys reinforce same-school relationships.
