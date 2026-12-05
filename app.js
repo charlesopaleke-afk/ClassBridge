@@ -212,6 +212,10 @@ const demoSubjects = [
   { id:"sub7", code:"LIT", name:"Literature in English", level:"SSS" }
 ];
 const demoAssignments = [
+  { id:"a0", classId:"c1", subjectId:"sub1", session:"2026/2027" },
+  { id:"a0b", classId:"c1", subjectId:"sub2", session:"2026/2027" },
+  { id:"a0c", classId:"c3", subjectId:"sub1", session:"2026/2027" },
+  { id:"a0d", classId:"c3", subjectId:"sub2", session:"2026/2027" },
   { id:"a1", classId:"c5", subjectId:"sub1", session:"2026/2027" },
   { id:"a2", classId:"c5", subjectId:"sub2", session:"2026/2027" },
   { id:"a3", classId:"c6", subjectId:"sub4", session:"2026/2027" },
