@@ -1,6 +1,6 @@
 # ClassBridge — Trusted Invitation and Account Linking
 
-Status: security design recorded; no invitation endpoint or database migration is enabled yet.
+Status: invitation schema and isolated create/revoke services are committed; no Worker route, acceptance flow or email delivery is enabled.
 
 ## Purpose
 
@@ -15,7 +15,7 @@ A Better Auth account is a login identity. A ClassBridge profile is an applicati
 5. The invitation record is bound to the target membership, normalized intended email, creating membership, creation time and short expiry. It can be revoked. Resending creates a new secret and invalidates the prior pending invitation.
 6. Role and school are inherited from the existing pending membership; accepting an invitation cannot grant or change a role.
 
-## Acceptance requirements
+## Current implementation increment\n\n- Migration `0007_school_invitations.sql` stores a unique SHA-256 token hash, normalized intended email, target membership, creator membership, timestamps and pending/accepted/revoked state. It prevents more than one pending invitation per membership, protects identity fields from updates, prevents deletion and rejects inserts for non-invited memberships or inactive schools. It is committed but not applied to the live D1 database.\n- `invitation-workflow.mjs` creates invitations only with the `memberships:manage` permission and an existing invited membership in the selected active school. If the profile already has an email, the invitation email must match it. Creation batches the invitation and audit record; the raw token is returned once and is not stored.\n- The same service supports school-scoped revocation and an audit record. Resend, email delivery and acceptance are not implemented.\n- Unit tests use a mock D1 adapter. They do not prove Cloudflare D1 transactional rollback or concurrent-request behavior.\n\n## Acceptance requirements
 
 The acceptance endpoint must require all of the following:
 
@@ -70,4 +70,4 @@ Parent-to-student links are a separate verification workflow. Accepting a school
 
 ## Current boundary
 
-Migration 0006 defines the one-to-one identity mapping but is not applied remotely. No invitation table, invitation route, email delivery or identity-link acceptance implementation is enabled. The frontend is still a synthetic in-memory preview. Backup restoration, Better Auth package installation/build, generated auth schema review and end-to-end D1 transaction tests remain release gates.
+Migrations 0006 and 0007 define the identity map and invitation table but are not applied remotely. The create/revoke service is not exposed through Worker routes. No email delivery or identity-link acceptance implementation is enabled. The frontend is still a synthetic in-memory preview. Backup restoration, Better Auth package installation/build, generated auth schema review and end-to-end D1 transaction tests remain release gates.
