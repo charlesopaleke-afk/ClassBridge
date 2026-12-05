@@ -126,7 +126,7 @@ export async function revokeSchoolInvitation({
     if (Array.isArray(results) && resultChanges(results[0]) !== 1) {
       return { ok: false, status: 409, error: "invitation_state_changed" };
     }
-    return { ok: true, status: 200, invitationId, status: "revoked" };
+    return { ok: true, status: 200, invitationId, invitationStatus: "revoked" };
   } catch {
     return { ok: false, status: 503, error: "invitation_service_unavailable" };
   }
