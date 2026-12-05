@@ -20,7 +20,8 @@ This roadmap is outcome-based. Set dates after confirming the pilot school, data
 - Build responsive app shell and environments.
 - [x] Record authentication architecture decision: Better Auth with native D1 integration is the selected implementation candidate.
 - [x] Document the Better Auth/D1 compatibility spike, migration boundary and security test matrix in `AUTH_SPIKE.md`.
-- [ ] Implement and run Better Auth + Worker + D1 compatibility spike, including D1 transaction/failure behavior.
+- [ ] Add a package-managed Wrangler build/deploy pipeline with a committed lockfile; current Worker has no npm manifest and must not import Better Auth until bundling is verified.
+- [ ] Implement and run Better Auth + Worker + D1 compatibility spike, including batch rollback, timeout/retry and failure behavior.
 - [ ] Select transactional email provider and verify sending domain before live verification/reset emails.
 - Implement authentication, profiles, school and membership model.
 - Implement server/database authorization and tenant boundaries.
