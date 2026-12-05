@@ -77,6 +77,6 @@ Fees/payments, payroll, transport, library, timetable optimization, biometric at
 
 ## Repository conventions
 - Keep files at the repository root; do not create `src/`, `docs/`, `public/`, `database/` or other subfolders.
-- Keep secrets, credentials, real student data and production exports out of Git. Run `npm run security:test` and `npm run security:scan` before each release; scan the generated frontend build separately.
+- Keep secrets, credentials, real student data and production exports out of Git. Run `npm run test:all` before each release; scan the generated frontend build separately with `npm run security:scan -- dist`.
 - Use synthetic data for development and demos.
 - Update the relevant root-level specification before changing grading, result workflow, access or tenancy behavior.
