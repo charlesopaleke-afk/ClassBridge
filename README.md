@@ -114,3 +114,8 @@ The Assessment workspace configures components within an academic session, term,
 ### Results & Score Entry preview
 The Results workspace builds a draft score sheet from the selected session, term, class and subject assessment components. Each learner/component cell distinguishes Missing, Scored, Absent and Exempt; numeric scores must be between zero and the component maximum. Incomplete drafts can be saved but are clearly flagged and cannot be treated as ready for submission. Drafts are keyed by scope and held in browser memory only. There is no D1 write, score submission, approval or publication in this preview.
 - [Results and score-entry UI regression tests](results-score-entry.test.mjs)
+
+
+### Report-card calculation preview
+The Reports workspace calculates subject totals, percentages, grade bands and remarks from saved score drafts. Grade boundaries are editable in the current browser session and are illustrative, not school-approved. Missing scores always block calculation. Absent and exempt components remain incomplete unless an explicit exclusion policy is selected, in which case those components are removed from the denominator. Term totals appear only when all included subjects are complete. Positions, promotion decisions, official publication and PDF generation are not implemented. The preview is in-memory only and uses the browser print dialog.
+- [Report-card calculation engine tests](report-card-engine.test.mjs)
