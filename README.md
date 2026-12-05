@@ -58,6 +58,7 @@ D1 is the initial pilot database, not an unconditional forever choice. Review it
 - [Delivery roadmap](ROADMAP.md)
 - [Security and privacy baseline](SECURITY.md)
 - [Initial D1 migration](0001_initial.sql)
+- [Assessment and results migration](0002_assessments_and_results.sql)
 - [Worker entry point](worker.js)
 - [Wrangler configuration](wrangler.toml)
 - [Architecture decisions](ARCHITECTURE.md)
