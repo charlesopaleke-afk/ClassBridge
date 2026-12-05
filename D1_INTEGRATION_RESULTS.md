@@ -50,9 +50,12 @@ These tests used Cloudflare's D1 API batch endpoint against an actual remote D1 
 
 They do not yet exercise the exact `env.DB.batch()` Worker binding through a deployed or `wrangler dev` Worker, Better Auth session verification, HTTP routing, cookies, or browser requests. Keep the invitation route disabled until that Worker-level integration is complete.
 
-The repeatable script `d1-integration.mjs` now exists. It requires `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `CLASSBRIDGE_D1_TEST_DATABASE_ID`, refuses the production database ID, and accepts only database names beginning `classbridge-integration-`. Run it with:
+The repeatable script `d1-integration.mjs` now exists. It requires `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `CLASSBRIDGE_D1_TEST_DATABASE_ID`, refuses the production database ID, and accepts only database names beginning `classbridge-integration-`. The current isolated database is retained for repeatable testing and contains synthetic fixtures only.
 
 ```sh
+export CLOUDFLARE_ACCOUNT_ID='75ace7fc5e909a13b22abc2fa3fbe69d'
+export CLASSBRIDGE_D1_TEST_DATABASE_ID='23ba4b29-69df-4ab1-94f4-15e6c428e61b'
+export CLOUDFLARE_API_TOKEN='<scoped-token-with-D1-read-and-write>'
 npm run test:d1:integration
 ```
 
