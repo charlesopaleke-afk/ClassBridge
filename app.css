@@ -79,3 +79,12 @@
 .academic-panel .table-scroll{border-top:1px solid #edf1ed}
 .academic-panel .student-table th:first-child,.academic-panel .student-table td:first-child{padding-left:18px}
 @media(max-width:700px){.academic-section-head{padding:14px 12px 12px;align-items:flex-start}.academic-section-head h2{font-size:12px}.academic-section-head p{line-height:1.45;max-width:230px}.academic-section-head .primary-button,.academic-section-head .secondary-button{font-size:9px;padding:9px 10px}.assignment-form{grid-template-columns:1fr 1fr;padding:0 12px 13px;gap:9px}.assignment-form .primary-button{grid-column:1/-1;width:100%}.mapping-heading{flex-direction:column;align-items:stretch}.mapping-heading .filter-label{min-width:0}.mapping-heading .filter-label select{width:100%}}
+
+/* Staff management */
+.staff-table{min-width:850px}
+.staff-table td{vertical-align:middle}
+.staff-table .student-identity{min-width:145px}
+.staff-table td:nth-child(2),.staff-table td:nth-child(3),.staff-table td:nth-child(4),.staff-table td:nth-child(5){font-size:10px;color:#5d6d63}
+.staff-table td:nth-child(5){max-width:190px;line-height:1.5}
+#staffDialog .form-field[hidden]{display:none}
+@media(max-width:700px){.staff-table{min-width:780px}}
