@@ -69,7 +69,7 @@ This roadmap is outcome-based. Set dates after confirming the pilot school, data
 - [x] Require a matching immutable publication version before a result sheet can enter the published state (migration 0004; local SQLite tests pass).
 - [x] Lock score writes after submission and approval; score insert/update/delete are allowed only in draft, changes_requested or reopened states (migration 0005; regression tests added).
 - [x] Build a synthetic Results & Score Entry preview with session/term/class/subject scope, assessment-driven score grid, Missing/Scored/Absent/Exempt states, component maximum validation and scope-keyed in-memory drafts (not persisted; no submission or approval).
-- [ ] Implement authenticated D1-backed result sheets and score endpoints with server-side validation and audit events.
+- [x] Build an isolated D1 score-write service with server-loaded membership, role permission, teacher assignment, enrolment/component validation, editable-stage enforcement and atomic score + audit writes (not connected to Worker routes until auth is integrated).\n- [ ] Wire score writes to authenticated Worker routes after Better Auth/session validation and backup restore gates pass.
 - [ ] Add spreadsheet template, validation preview and transactional import.
 - [x] Build a dependency-free deterministic calculation engine with editable illustrative grade bands, explicit absent/exempt treatment, completeness guards and unit/boundary tests (preview only).\n- [ ] Validate calculations against pilot-school-approved golden examples and implement the authoritative server-side calculation service.
 - [ ] Implement teacher submission workflow and reviewer queue.
