@@ -57,9 +57,11 @@ The unique claim closes a race that the original final-state-only sentinel did n
 - forced audit-write suppression, proving the simulated atomic batch rolls back earlier writes when the final sentinel fails; and
 - competing acceptance requests, proving exactly one request succeeds and only one acceptance audit event is retained in the SQLite-backed model.
 
-These tests are stronger than mocked statement-sequence tests, but the adapter implements the transaction boundary itself. They do **not** prove Cloudflare D1's live batch behavior, production concurrency semantics, or Worker request/session integration. A real Cloudflare D1 integration test remains mandatory before enabling an acceptance route.
+These tests are stronger than mocked statement-sequence tests, but the adapter implements the transaction boundary itself. A live isolated Cloudflare D1 API batch test has now confirmed rollback after a CHECK failure and one-winner behavior under two concurrent acceptance batches; see `D1_INTEGRATION_RESULTS.md`. This confirms the database-level batch/uniqueness behavior for the SQL sequence, but does not yet exercise the exact Worker `env.DB.batch()` binding, Better Auth session verification, HTTP routing or cookie behavior. Keep the acceptance route disabled until those Worker-level checks pass.
 
 ## Required production tests
+
+- [x] Live isolated D1 API batch rollback and concurrent-claim tests; repeat through the Worker binding before enabling routes.
 
 - verified correct email accepts a valid invitation once;
 - unverified, mismatched, expired, revoked and reused tokens are rejected;
