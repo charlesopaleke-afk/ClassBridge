@@ -71,7 +71,7 @@ This roadmap is outcome-based. Set dates after confirming the pilot school, data
 - [x] Build a synthetic Results & Score Entry preview with session/term/class/subject scope, assessment-driven score grid, Missing/Scored/Absent/Exempt states, component maximum validation and scope-keyed in-memory drafts (not persisted; no submission or approval).
 - [ ] Implement authenticated D1-backed result sheets and score endpoints with server-side validation and audit events.
 - [ ] Add spreadsheet template, validation preview and transactional import.
-- [ ] Build deterministic calculation service with school-approved golden examples and unit/boundary tests.
+- [x] Build a dependency-free deterministic calculation engine with editable illustrative grade bands, explicit absent/exempt treatment, completeness guards and unit/boundary tests (preview only).\n- [ ] Validate calculations against pilot-school-approved golden examples and implement the authoritative server-side calculation service.
 - [ ] Implement teacher submission workflow and reviewer queue.
 **Exit:** calculations match pilot-approved golden test cases.
 
@@ -110,3 +110,11 @@ Do not launch the pilot until role/tenant isolation, parent-child access, score 
 
 ## Frontend implementation notes
 The current vanilla JavaScript shell is an interim preview, not the final React + TypeScript application. Student, academic-structure, staff, attendance, assessment and results workflows use synthetic in-memory records only. Do not treat the preview as production data entry. React + TypeScript migration, authenticated API integration, school-scoped authorization, persistence and browser-level QA remain open.
+
+
+### Report-card calculation preview
+- [x] Add a Reports workspace that reads saved score drafts by session, term, class and subject and calculates subject totals, percentages, grades and remarks.
+- [x] Make grade bands editable and require explicit absent/exempt exclusion policy; missing scores always block calculation.
+- [x] Add term summaries only when every included subject is complete; no positions or promotion decisions are assigned.
+- [x] Add browser print preview; official PDF generation and publication remain outstanding.
+- [ ] Obtain pilot-school-approved grade bands, remarks, absence/exemption treatment and golden examples.
