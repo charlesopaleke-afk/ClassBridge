@@ -524,7 +524,63 @@ function renderAssessments(){
   assessmentComponents.push({id:`ac-demo-${assessmentComponents.length+1}`,name,kind,maxScore,...assessmentScope});dialog.close();renderAssessmentRows();notify("Assessment component added to this demo session only.");
  });
 }
-\nfunction showPage(page) {
+\n
+const resultDrafts=[];
+let resultScope={session:"2026/2027",term:"First term",classId:"c5",subjectId:"sub1"};
+let resultWorking={};
+function resultScopeComponents(){return assessmentComponents.filter(c=>c.session===resultScope.session&&c.term===resultScope.term&&c.classId===resultScope.classId&&c.subjectId===resultScope.subjectId);}
+function resultScopeStudents(){const cls=demoClasses.find(c=>c.id===resultScope.classId);if(!cls)return [];const className=cls.name+" "+cls.arm;return students.filter(s=>s.className===className&&s.status==="active");}
+function resultScopeKey(){return [resultScope.session,resultScope.term,resultScope.classId,resultScope.subjectId].join("|");}
+function resultCellKey(studentId,componentId){return studentId+"|"+componentId;}
+function resultScoreValue(studentId,componentId){return resultWorking[resultCellKey(studentId,componentId)]||{status:"missing",score:""};}
+function updateResultSummary(){
+ const components=resultScopeComponents(),learners=resultScopeStudents();let missing=0,scored=0,absent=0,exempt=0,invalid=0;
+ for(const learner of learners)for(const component of components){const cell=resultScoreValue(learner.id,component.id);if(cell.status==="missing")missing++;else if(cell.status==="scored"){scored++;if(cell.score===""||!Number.isFinite(Number(cell.score))||Number(cell.score)<0||Number(cell.score)>component.maxScore)invalid++;}else if(cell.status==="absent")absent++;else if(cell.status==="exempt")exempt++;}
+ document.getElementById("resultLearnerCount").textContent=learners.length;document.getElementById("resultMissingCount").textContent=missing;document.getElementById("resultScoredCount").textContent=scored;document.getElementById("resultAbsentCount").textContent=absent;document.getElementById("resultExemptCount").textContent=exempt;
+ const draft=resultDrafts.find(d=>d.key===resultScopeKey());document.getElementById("resultDraftStatus").textContent=draft?(draft.missing?"Draft saved · incomplete":"Draft saved · all entries marked"):"Not saved";document.getElementById("resultDraftStatus").className=draft?"result-draft-saved":"result-draft-pending";
+ document.getElementById("saveResultDraft").disabled=!components.length||!learners.length||invalid>0;
+}
+function renderResultGrid(){
+ const components=resultScopeComponents(),learners=resultScopeStudents(),head=document.getElementById("resultGridHead"),body=document.getElementById("resultGridBody");
+ head.innerHTML='<tr><th class="result-student-head">Learner</th>'+components.map(c=>'<th><span>'+escapeHTML(c.name)+'</span><small>Max: '+c.maxScore+'</small></th>').join("")+'<th>Entry status</th></tr>';
+ body.innerHTML=learners.map(learner=>{
+  const cells=components.map(component=>{const cell=resultScoreValue(learner.id,component.id);return '<td class="result-score-cell"><select aria-label="'+escapeHTML(studentName(learner))+' — '+escapeHTML(component.name)+' status" data-result-status data-student="'+escapeHTML(learner.id)+'" data-component="'+escapeHTML(component.id)+'"><option value="missing" '+(cell.status==="missing"?"selected":"")+' >Missing</option><option value="scored" '+(cell.status==="scored"?"selected":"")+' >Scored</option><option value="absent" '+(cell.status==="absent"?"selected":"")+' >Absent</option><option value="exempt" '+(cell.status==="exempt"?"selected":"")+' >Exempt</option></select><input aria-label="'+escapeHTML(studentName(learner))+' — '+escapeHTML(component.name)+' score out of '+component.maxScore+'" data-result-score data-student="'+escapeHTML(learner.id)+'" data-component="'+escapeHTML(component.id)+'" type="number" min="0" max="'+component.maxScore+'" step="0.5" value="'+(cell.score===undefined?"":escapeHTML(cell.score))+'" '+(cell.status!=="scored"?"disabled":"")+' placeholder="/ '+component.maxScore+'"></td>';}).join("");
+  const statuses=components.map(c=>resultScoreValue(learner.id,c.id).status),missing=statuses.filter(s=>s==="missing").length,state=missing?"Incomplete":statuses.length?"Marked":"No components";
+  return '<tr><td class="result-learner-cell"><strong>'+escapeHTML(studentName(learner))+'</strong><small>'+escapeHTML(learner.admission)+'</small></td>'+cells+'<td><span class="result-entry-state '+(missing?"incomplete":"marked")+'">'+state+'</span></td></tr>';
+ }).join("")||'<tr><td colspan="'+Math.max(2,components.length+2)+'" class="result-empty-cell">No active learners are registered in this class, or no assessment components are configured for this subject. Check the student register and Assessment Management first.</td></tr>';
+ document.getElementById("resultGridWrap").hidden=!components.length||!learners.length;document.getElementById("resultNoGrid").hidden=!!components.length&&!!learners.length;updateResultSummary();
+}
+function renderResults(){
+ const classes=demoClasses.filter(c=>demoAssignments.some(a=>a.classId===c.id&&a.session===resultScope.session));if(!classes.some(c=>c.id===resultScope.classId))resultScope.classId=classes[0]?.id||"";
+ const subjects=demoSubjects.filter(s=>demoAssignments.some(a=>a.classId===resultScope.classId&&a.subjectId===s.id&&a.session===resultScope.session));if(!subjects.some(s=>s.id===resultScope.subjectId))resultScope.subjectId=subjects[0]?.id||"";
+ const saved=resultDrafts.find(d=>d.key===resultScopeKey());resultWorking=saved?JSON.parse(JSON.stringify(saved.entries)):{};
+ pageContent.innerHTML='
+ <div class="page-heading"><div><p class="eyebrow">GREENFIELD SCHOOL · DEMO WORKSPACE</p><h1>Results &amp; Score Entry</h1><p class="subheading">Enter component scores, record non-score outcomes and save a working draft.</p></div><span class="updated-label"><span></span> Draft workspace</span></div>
+ <div class="notice"><span class="notice-symbol">i</span><span><strong>Demo workspace</strong> — score entries are synthetic and remain in this browser session only. This screen does not write to D1, submit results, approve scores or publish report cards. Use only school-approved assessment settings and marking policies.</span></div>
+ <section class="panel result-scope-panel"><div class="assessment-scope-title"><div><h2>Result sheet scope</h2><p>Select the academic context for this score sheet.</p></div><span class="result-draft-pending" id="resultDraftStatus">Not saved</span></div><div class="assessment-scope-grid">
+ <label class="form-field"><span>Academic session</span><select id="resultSession"><option>2026/2027</option><option>2025/2026</option><option>2024/2025</option></select></label><label class="form-field"><span>Term</span><select id="resultTerm"><option>First term</option><option>Second term</option><option>Third term</option></select></label><label class="form-field"><span>Class / arm</span><select id="resultClass">'+classes.map(c=>'<option value="'+c.id+'">'+escapeHTML(c.name)+' '+escapeHTML(c.arm)+'</option>').join("")+'</select></label><label class="form-field"><span>Subject</span><select id="resultSubject">'+subjects.map(s=>'<option value="'+s.id+'">'+escapeHTML(s.name)+'</option>').join("")+'</select></label></div></section>
+ <div class="student-summary-grid result-summary"><article class="student-summary-card"><span>Learners</span><strong id="resultLearnerCount">0</strong><small>Active in selected class</small></article><article class="student-summary-card"><span>Scored entries</span><strong id="resultScoredCount">0</strong><small>Scores entered</small></article><article class="student-summary-card"><span>Missing entries</span><strong id="resultMissingCount">0</strong><small>Still to be marked</small></article><article class="student-summary-card"><span>Absent / exempt</span><strong><span id="resultAbsentCount">0</span> / <span id="resultExemptCount">0</span></strong><small>Recorded separately</small></article></div>
+ <section class="panel result-grid-panel"><div class="assessment-panel-heading"><div><h2>Score sheet</h2><p>Choose an entry status for each learner and component. Enter a score only when status is Scored.</p></div><button class="primary-button" id="saveResultDraft">Save draft</button></div>
+ <div class="result-rules"><span><b>Scored</b> requires a numeric mark within the component maximum.</span><span><b>Absent</b> and <b>Exempt</b> are separate from a zero score.</span><span><b>Missing</b> remains incomplete and is never silently converted to zero.</span></div>
+ <div class="table-scroll result-grid-wrap" id="resultGridWrap"><table class="student-table result-table"><thead id="resultGridHead"></thead><tbody id="resultGridBody"></tbody></table></div><div class="result-empty" id="resultNoGrid" hidden>Configure at least one assessment component and register active learners in the selected class before entering scores.</div>
+ <div class="result-validation" id="resultValidation" role="status" aria-live="polite">Drafts may be saved while entries are incomplete. Invalid scores must be corrected first.</div></section><footer class="page-footer"><span>© 2026 ClassBridge</span><span>Built for better school administration <b>•</b> Nigeria</span></footer>';
+ ["resultSession","resultTerm","resultClass","resultSubject"].forEach(id=>document.getElementById(id).value=resultScope[id==="resultSession"?"session":id==="resultTerm"?"term":id==="resultClass"?"classId":"subjectId"]);
+ renderResultGrid();
+ const refreshScope=()=>{resultScope={session:document.getElementById("resultSession").value,term:document.getElementById("resultTerm").value,classId:document.getElementById("resultClass").value,subjectId:""};const options=demoSubjects.filter(s=>demoAssignments.some(a=>a.classId===resultScope.classId&&a.subjectId===s.id&&a.session===resultScope.session));const select=document.getElementById("resultSubject");select.innerHTML=options.map(s=>'<option value="'+s.id+'">'+escapeHTML(s.name)+'</option>').join("");resultScope.subjectId=options[0]?.id||"";renderResults();};
+ ["resultSession","resultTerm","resultClass"].forEach(id=>document.getElementById(id).addEventListener("change",refreshScope));
+ document.getElementById("resultSubject").addEventListener("change",e=>{resultScope.subjectId=e.target.value;renderResults();});
+ document.getElementById("resultGridBody").addEventListener("change",e=>{const target=e.target;if(!target.matches("[data-result-status],[data-result-score]"))return;const key=resultCellKey(target.dataset.student,target.dataset.component),cell={...resultScoreValue(target.dataset.student,target.dataset.component)};if(target.matches("[data-result-status]")){cell.status=target.value;if(cell.status!=="scored")cell.score="";}else cell.score=target.value;resultWorking[key]=cell;if(target.matches("[data-result-status]"))renderResultGrid();else updateResultSummary();});
+ document.getElementById("saveResultDraft").addEventListener("click",()=>{
+  const components=resultScopeComponents(),learners=resultScopeStudents();let invalid=[];
+  for(const learner of learners)for(const component of components){const cell=resultScoreValue(learner.id,component.id);if(cell.status==="scored"&&(cell.score===""||!Number.isFinite(Number(cell.score))||Number(cell.score)<0||Number(cell.score)>component.maxScore))invalid.push(studentName(learner)+" · "+component.name);}
+  const validation=document.getElementById("resultValidation");if(invalid.length){validation.textContent="Cannot save: correct scores that are blank, negative or above their component maximum. "+invalid.slice(0,3).join("; ");validation.classList.add("error");return;}
+  const missing=learners.reduce((n,learner)=>n+components.filter(c=>resultScoreValue(learner.id,c.id).status==="missing").length,0),draft={key:resultScopeKey(),scope:{...resultScope},entries:JSON.parse(JSON.stringify(resultWorking)),missing,savedAt:new Date().toISOString()};
+  const index=resultDrafts.findIndex(d=>d.key===draft.key);if(index>=0)resultDrafts[index]=draft;else resultDrafts.push(draft);
+  validation.textContent=missing?"Draft saved in this demo session, but "+missing+" entries are still missing. It is not ready for submission.":"Draft saved in this demo session. All component entries have a status; review is still required.";validation.classList.remove("error");updateResultSummary();notify("Result draft saved in this demo session only.");
+ });
+}
+
+function showPage(page) {
   if (page === "overview") {
     window.location.hash = "";
     window.location.reload();
@@ -558,7 +614,13 @@ function renderAssessments(){
     window.location.hash = page;
     return;
   }
-  if (page === "assessments") {\n    breadcrumbPage.textContent = "Assessment Management";\n    renderAssessments();\n    window.location.hash = page;\n    return;\n  }\n  const details = pageDetails[page];
+  if (page === "assessments") {\n    breadcrumbPage.textContent = "Assessment Management";\n    renderAssessments();\n    window.location.hash = page;\n    return;\n  }
+  if (page === "results") {
+    breadcrumbPage.textContent = "Results & Score Entry";
+    renderResults();
+    window.location.hash = page;
+    return;
+  }\n  const details = pageDetails[page];
   if (!details) return;
   breadcrumbPage.textContent = details[0];
   pageContent.innerHTML = `
