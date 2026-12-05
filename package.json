@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "security:scan": "node secret-scan.mjs",
-    "security:test": "node secret-scan.mjs --self-test"
+    "security:test": "node secret-scan.mjs --self-test",
+    "test": "node --test worker.test.mjs",
+    "test:all": "npm run security:test && npm test && npm run security:scan"
   }
 }
