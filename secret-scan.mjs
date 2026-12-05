@@ -86,16 +86,19 @@ if (process.argv.includes("--self-test")) {
 } else {
   const targets = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
   const findings = [];
+  let missingTarget = false;
   for (const target of (targets.length ? targets : [ROOT])) {
     const absolute = path.resolve(ROOT, target);
     if (!fs.existsSync(absolute)) {
       process.stderr.write(`Security scan target does not exist: ${target}\\n`);
-      process.exitCode = 2;
+      missingTarget = true;
       continue;
     }
     walk(absolute, findings);
   }
-  if (findings.length) {
+  if (missingTarget) {
+    process.exitCode = 2;
+  } else if (findings.length) {
     for (const finding of findings) {
       process.stderr.write(`POTENTIAL SECRET: ${finding.file}:${finding.line} — ${finding.rule}\n`);
     }
