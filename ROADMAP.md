@@ -19,13 +19,14 @@ This roadmap is outcome-based. Set dates after confirming the pilot school, data
 - [ ] Verify the deployed `/health` endpoint from an external client.
 - [x] Commit initial responsive portal shell with dashboard, mobile navigation, MVP module previews, PWA manifest and service-worker cache (dependency-free foundation; not yet the production React/TypeScript app).
 - [x] Implement student register preview with synthetic records, name/admission/class search, class and status filters, responsive table, accessible registration dialog, required-field checks and duplicate admission-number validation. New records remain in-memory only; no D1 writes.
-- [ ] Migrate the validated shell and student register into React + TypeScript once npm registry access permits a genuine dependency lockfile; add component, routing and build checks.
+- [x] Implement Classes & Subjects preview: Nursery/Primary/JSS/SSS levels, class/arm directory, capacity fields, subject catalogue with codes and level applicability, and class-subject assignments scoped to academic session. Changes remain in-memory only; no D1 writes.
+- [ ] Migrate the validated shell, student register and academic structure screens into React + TypeScript once npm registry access permits a genuine dependency lockfile; add component, routing and build checks.
 - [ ] Connect student list and registration to authenticated, school-scoped Worker endpoints after Better Auth and resource-level authorization are integrated.
 - [x] Record authentication architecture decision: Better Auth with native D1 integration is the selected implementation candidate.
 - [x] Document the Better Auth/D1 compatibility spike, migration boundary and security test matrix in `AUTH_SPIKE.md`.
 - [x] Add a minimal root package manifest and lockfile for dependency-free security checks.
 - [x] Add a dependency-free secret scanner with self-tests and fail-closed explicit scan targets.
-- [x] Add Node built-in Worker route/security smoke tests and frontend shell smoke tests for health, method rejection, unknown routes, error redaction, bodyless `HEAD` responses, security headers, accessible shell navigation, module coverage and PWA shell configuration (43 tests expected after student-management UI regression coverage; verify latest CI).
+- [x] Add Node built-in Worker route/security smoke tests and frontend shell smoke tests for health, method rejection, unknown routes, error redaction, bodyless `HEAD` responses, security headers, accessible shell navigation, module coverage and PWA shell configuration (48 tests expected after academic-structure UI regression coverage; verify latest CI).
 - [x] Add GitHub Actions CI for pushes and pull requests: Node 22, locked dependency install, full test suite and secret scan. First hosted run is pending.
 - [x] Identify Wrangler 4.171.0 as the stable npm release observed on 2026-12-05; registry installation and lockfile generation remain blocked by npm DNS resolution (`EAI_AGAIN`).
 - [x] Add a database migration test suite using Node's built-in SQLite module; the complete five-migration chain, migration markers, foreign-key integrity, publication triggers and score edit-stage triggers are covered in CI (43 tests expected after adding student-management UI regression coverage; verify the latest CI result).
