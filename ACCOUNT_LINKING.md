@@ -1,0 +1,73 @@
+# ClassBridge — Trusted Invitation and Account Linking
+
+Status: security design recorded; no invitation endpoint or database migration is enabled yet.
+
+## Purpose
+
+A Better Auth account is a login identity. A ClassBridge profile is an application identity that may hold memberships in one or more schools. The IDs are intentionally separate. An invitation is the only normal path for attaching a newly authenticated login to an existing school profile.
+
+## Invitation creation
+
+1. An authenticated school administrator (or another explicitly permitted inviter) selects an existing school membership in their own school.
+2. The server loads that membership and school from D1. The browser cannot choose a profile ID, school ID, role or inviter membership as trusted values.
+3. The server creates a cryptographically random, single-use invitation secret with at least 256 bits of entropy.
+4. Only a SHA-256 hash of the secret is stored. The raw secret is shown once in the invitation URL and must never be logged.
+5. The invitation record is bound to the target membership, normalized intended email, creating membership, creation time and short expiry. It can be revoked. Resending creates a new secret and invalidates the prior pending invitation.
+6. Role and school are inherited from the existing pending membership; accepting an invitation cannot grant or change a role.
+
+## Acceptance requirements
+
+The acceptance endpoint must require all of the following:
+
+- A valid Better Auth session.
+- A Better Auth email address that Better Auth marks as verified.
+- Exact normalized equality between the verified session email and the invitation's intended email.
+- A valid, unexpired, unrevoked, unused invitation secret whose hash matches in constant time where application comparison is used.
+- The target membership still exists in the same school and remains in the invited state.
+- The school remains active.
+- The authenticated Better Auth user is not already linked to a different ClassBridge profile.
+- The target profile is not already linked to a different Better Auth user.
+
+Never link by an unverified email, display name, client-supplied profile ID, user-editable metadata or a guessed matching rule. If a profile already has an identity link, an administrator-assisted recovery process must verify ownership rather than overwrite the link.
+
+## Atomic acceptance
+
+The implementation must use a single D1 transactional batch or an equivalent guarded transaction. The intended sequence is:
+
+1. Conditionally claim the invitation only if its token hash, expiry, status and target membership state still match.
+2. Insert the Better Auth user ID to profile ID mapping, relying on unique constraints to reject an existing conflicting mapping.
+3. Activate the invited school membership only if it is still invited and belongs to the invitation's school.
+4. Append an audit event recording the invitation acceptance without storing the raw secret.
+5. Confirm every conditional write affected exactly one row. If any guard fails, roll back the whole operation.
+
+The exact D1 batch semantics and rollback behavior must be verified with the package-managed Worker/D1 integration test before enabling the route. Do not implement this as independent sequential writes.
+
+## Abuse controls
+
+- Rate-limit invitation creation and acceptance by school, actor and network/client signal.
+- Use generic public errors so token probing cannot reveal whether an email or profile exists.
+- Keep expiry short (recommended initial default: 48 hours), make tokens one-time use and support revocation.
+- Never put raw invitation secrets in logs, analytics, audit metadata or error reports.
+- Send invitations only through a verified transactional email provider; until configured, do not expose live email invitation flows.
+- Require recent authentication or re-authentication for privileged invitation creation and identity recovery.
+- Audit creation, resend, revoke, accept and failed privileged recovery attempts.
+
+## Parent and student access
+
+Parent-to-student links are a separate verification workflow. Accepting a school membership invitation does not automatically verify a parent-child relationship. Parent access remains blocked until an authorized school staff member verifies the relationship and the specific student link.
+
+## Required tests before release
+
+- Correct verified email accepts a valid invitation exactly once.
+- Unverified email, mismatched email, expired, revoked and already-used tokens are rejected.
+- Token hash is stored; raw token is never persisted or logged.
+- Concurrent acceptance attempts cannot create two links or activate a membership twice.
+- Existing auth-user-to-other-profile and profile-to-other-auth-user conflicts fail closed.
+- Cross-school invitation and suspended-school attempts fail.
+- Client-supplied role, profile, membership and school values are ignored/rejected.
+- Failed batch leaves invitation, membership, identity link and audit state unchanged.
+- Parent-child link remains unverified until its separate review is completed.
+
+## Current boundary
+
+Migration 0006 defines the one-to-one identity mapping but is not applied remotely. No invitation table, invitation route, email delivery or identity-link acceptance implementation is enabled. The frontend is still a synthetic in-memory preview. Backup restoration, Better Auth package installation/build, generated auth schema review and end-to-end D1 transaction tests remain release gates.
