@@ -47,7 +47,7 @@ test('the complete schema contains the expected academic, audit and identity tab
   const db = applyMigrations();
   const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(row => row.name));
   for (const name of [
-    'schools', 'profiles', 'auth_identity_links', 'school_invitations', 'invitation_acceptance_checks', 'school_memberships',
+    'schools', 'profiles', 'auth_identity_links', 'school_invitations', 'invitation_acceptance_claims', 'invitation_acceptance_checks', 'school_memberships',
     'academic_sessions', 'academic_terms', 'school_levels', 'classes',
     'class_arms', 'subjects', 'students', 'student_enrolments', 'staff',
     'teacher_assignments', 'parent_student_links', 'audit_logs',
