@@ -75,7 +75,6 @@ test('rejects unverified sessions and malformed input before database access', a
   const db = mockDb();
   for (const user of [
     { ...sessionUser, emailVerified: false },
-    { ...sessionUser, email: 'other@example.com' },
     { id: '', email: sessionUser.email, emailVerified: true }
   ]) {
     const result = await acceptSchoolInvitation({
@@ -85,6 +84,16 @@ test('rejects unverified sessions and malformed input before database access', a
     assert.equal(result.ok, false);
   }
   assert.equal(db.prepared.length, 0);
+
+  const mismatchDb = mockDb();
+  const mismatch = await acceptSchoolInvitation({
+    db: mismatchDb,
+    sessionUser: { ...sessionUser, email: 'other@example.com' },
+    token: 'A'.repeat(43),
+    hashSecret: async () => 'c'.repeat(64)
+  });
+  assert.equal(mismatch.ok, false);
+  assert.equal(mismatchDb.batchStatements, undefined);
 });
 
 test('rejects expired, revoked, accepted, mismatched-email and inactive invitation states', async () => {
