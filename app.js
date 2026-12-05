@@ -374,6 +374,11 @@ function renderStaffModule() {
     const employment=document.getElementById("staffCategory").value;
     const classId=employment==="Teaching"?document.getElementById("staffClass").value:"";
     const subjectId=employment==="Teaching"?document.getElementById("staffSubject").value:"";
+    if(employment==="Teaching" && (!classId || !subjectId || !demoAssignments.some(a=>a.session===academicSession && a.classId===classId && a.subjectId===subjectId))){
+      error.textContent="Choose a class and subject already assigned for the current academic session.";
+      error.hidden=false;
+      return;
+    }
     demoStaff.push({id:`st-demo-${demoStaff.length+1}`,employeeNo,name,email,role:document.getElementById("staffRole").value,employment,classId,subjectIds:subjectId?[subjectId]:[],status:"active"});
     staffFilter={query:"",employment:"all",status:"all"};
     document.getElementById("staffDialog").close();renderStaffModule();notify("Staff member added to this demo session only.");
