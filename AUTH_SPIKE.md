@@ -7,12 +7,12 @@ Initial dependency baseline: Better Auth **1.7.29** (latest stable observed on 2
 ## Latest execution checkpoint — 2026-12-05
 
 - The latest hosted GitHub Actions run passed 141/141 tests and the repository secret scan.
-- The invitation acceptance suite now exercises a real SQLite-backed D1-compatible adapter for commit, forced rollback and competing requests. This is not a live Cloudflare D1 proof; the real D1 integration test remains a release gate.
+- The invitation acceptance suite now exercises a real SQLite-backed D1-compatible adapter for commit, forced rollback and competing requests. A live isolated Cloudflare D1 API batch test also confirms rollback and one-winner concurrency; the exact Worker env.DB.batch/session integration remains a release gate.
 - Backup tooling is now committed in `backup.mjs`: AES-256-GCM encryption, timestamped R2 archive and manifest upload, read-back verification, decryption/checksum checks, and guarded restore into an empty isolated D1 database.
 - The production D1 database still has only migrations 0001–0003 applied. Migrations 0004–0008 remain unapplied.
 - The dedicated R2 bucket is currently empty. The Cloudflare export API completed an export, but the temporary signed URL could not be downloaded in this execution environment because outbound DNS/network access to the external R2 host is unavailable.
 - Wrangler and Better Auth are still not installed in the repository. The npm registry has previously failed DNS resolution (`EAI_AGAIN`); do not fabricate dependencies or a lockfile.
-- Next gate: install the reviewed Wrangler version in an authorized workstation, create and verify a durable encrypted backup, restore into a separate D1 database, then run the live D1 transaction/concurrency test before applying migrations or deploying auth.
+- Next gate: install the reviewed Wrangler version in an authorized workstation, create and verify a durable encrypted backup, restore into a separate D1 database, then run the exact Worker-binding/session integration test before applying migrations or deploying auth.
 
 ## Verified integration direction
 
