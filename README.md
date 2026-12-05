@@ -93,3 +93,9 @@ Fees/payments, payroll, transport, library, timetable optimization, biometric at
 - Keep secrets, credentials, real student data and production exports out of Git. GitHub Actions runs `npm run test:all` on pushes and pull requests; run it locally before each release; scan the generated frontend build separately with `npm run security:scan -- dist`.
 - Use synthetic data for development and demos.
 - Update the relevant root-level specification before changing grading, result workflow, access or tenancy behavior.
+
+## Frontend preview progress
+The dependency-free responsive shell now includes a synthetic student register, a Classes & Subjects workspace (Nursery/Primary/JSS/SSS levels, class arms, subject catalogue and session-scoped assignments), and a Staff Management workspace. Staff profiles distinguish teaching and non-teaching roles; teaching profiles can be assigned a class and subject. The preview supports search and filters and validates duplicate employee numbers and email addresses. **All preview records are in-memory only and are not persisted to D1 or a live school account.**
+- [Student management UI regression tests](student-management.test.mjs)
+- [Classes and subjects UI regression tests](classes-subjects.test.mjs)
+- [Staff management UI regression tests](staff-management.test.mjs)
