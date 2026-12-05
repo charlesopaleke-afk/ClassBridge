@@ -86,6 +86,8 @@ D1 is the initial pilot database, not an unconditional forever choice. Review it
 - [Frontend shell smoke tests](frontend.test.mjs)
 - [Server-side school authorization primitives](authorization.mjs)
 - [School authorization regression tests](authorization.test.mjs)
+- [Teacher and parent resource authorization guards](resource-authorization.mjs)
+- [Teacher and parent resource authorization tests](resource-authorization.test.mjs)
 
 ## Definition of pilot success
 A pilot school can configure its academic structure, register learners, assign teachers, enter and validate marks, review and publish results, and give parents/students accurate downloadable report cards—with no unauthorized access or unexplained score changes.
