@@ -45,7 +45,8 @@ This roadmap is outcome-based. Set dates after confirming the pilot school, data
 - [x] Implement an isolated invitation acceptance service that requires a verified session email, validates the token and school/membership state, claims each invitation exactly once, rejects existing identity mappings, and batches identity link, membership activation and audit write. SQLite-backed tests cover commit, forced rollback and competing requests; live Cloudflare D1 rollback/concurrency proof remains outstanding.
 - [x] Add isolated D1 invitation creation/revocation services with permission checks, existing invited-membership checks, profile-email matching, hash-only persistence and audit writes. Mock-adapter tests cover the service; no Worker routes, email delivery or acceptance flow are enabled.
 - [ ] Integrate authorization primitives with the authenticated Worker request context after Better Auth packaging and session validation are complete.
-- [ ] Prove invitation acceptance rollback and concurrent-request behavior against real Cloudflare D1 in a package-managed Worker integration test; only then expose authenticated Worker routes.
+- [x] Verify the invitation acceptance SQL batch against a real isolated Cloudflare D1 database: forced CHECK failure rolls back prior writes; two concurrent acceptances produce one winner and one claim/identity/audit record. Evidence: `D1_INTEGRATION_RESULTS.md`.
+- [ ] Repeat the transaction/concurrency test through the exact Worker `env.DB.batch()` binding and request/session runtime after the package-managed Worker build is available; only then expose authenticated Worker routes.
 - [ ] Add resource-level parent-child and teacher-assignment scope checks; role permission alone is not sufficient to read a student or class record.
 - Implement authentication, profiles, school and membership model.
 - Add migrations, synthetic seed data, automated tests and audit infrastructure.
