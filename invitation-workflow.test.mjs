@@ -94,7 +94,7 @@ test('revokes a pending invitation with a school-scoped update and audit event',
     idFactory: () => 'audit-1'
   });
   assert.deepEqual(result, {
-    ok: true, status: 200, invitationId: 'invite-1', status: 'revoked'
+    ok: true, status: 200, invitationId: 'invite-1', invitationStatus: 'revoked'
   });
   assert.match(db.batchStatements[0].sql, /school_id = \? AND status = 'pending'/);
   assert.match(db.batchStatements[1].sql, /membership\.invitation_revoked/);
