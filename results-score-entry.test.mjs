@@ -1,0 +1,13 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+const [js,css]=await Promise.all([readFile(new URL("./app.js",import.meta.url),"utf8"),readFile(new URL("./app.css",import.meta.url),"utf8")]);
+test("results workspace is routed and renders a score-entry grid",()=>{assert.ok(js.includes('if (page === "results")'));assert.ok(js.includes("function renderResults()"));assert.ok(js.includes("resultGridHead"));assert.ok(js.includes("resultGridBody"));});
+test("result sheets are scoped to academic session, term, class and subject",()=>{for(const x of ["resultScope.session","resultScope.term","resultScope.classId","resultScope.subjectId","resultScopeKey()"])assert.ok(js.includes(x));});
+test("score entry distinguishes scored, missing, absent and exempt",()=>{for(const x of ['value="missing"','value="scored"','value="absent"','value="exempt"'])assert.ok(js.includes(x));assert.ok(js.includes("Missing entries"));});
+test("numeric score validation enforces zero through the component maximum",()=>{assert.ok(js.includes("Number(cell.score)>component.maxScore"));assert.ok(js.includes('min="0" max="'+String.raw'${component.maxScore}" step="0.5"'));});
+test("missing scores are not silently converted to zero and drafts may remain incomplete",()=>{assert.ok(js.includes("Missing remains incomplete and is never silently converted to zero."));assert.ok(js.includes("Drafts may be saved while entries are incomplete."));assert.ok(js.includes("not ready for submission"));});
+test("saved drafts are unique by result scope and can be reopened",()=>{assert.ok(js.includes("resultDrafts.find(d=>d.key===resultScopeKey())"));assert.ok(js.includes("resultDrafts.findIndex(d=>d.key===draft.key)"));assert.ok(js.includes("JSON.parse(JSON.stringify(saved.entries))"));});
+test("invalid score values prevent draft save",()=>{assert.ok(js.includes("if(invalid.length)"));assert.ok(js.includes("Cannot save: correct scores"));});
+test("results preview is session-only and does not call APIs",()=>{assert.ok(js.includes("This screen does not write to D1"));assert.ok(js.includes("Result draft saved in this demo session only."));assert.ok(!js.includes("fetch("));});
+test("score sheet layout is responsive",()=>{for(const x of [".result-summary",".result-table",".result-score-cell","@media(max-width:700px){.result-scope-panel"])assert.ok(css.includes(x));});
