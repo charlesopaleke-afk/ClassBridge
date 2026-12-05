@@ -147,13 +147,13 @@ async function getAppliedMigrations(cfg) {
   return result[0]?.results?.map(row => row.version) || [];
 }
 
-async function getTableCount(cfg) {
+async function getTableCount(cfg, allowEmpty = false) {
   const result = await queryD1(
     cfg,
     "SELECT COUNT(*) AS table_count FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name != '_cf_KV'"
   );
   const count = Number(result[0]?.results?.[0]?.table_count);
-  if (!Number.isSafeInteger(count) || count < 1) throw new Error("Unable to verify source D1 table count");
+  if (!Number.isSafeInteger(count) || count < (allowEmpty ? 0 : 1)) throw new Error("Unable to verify D1 table count");
   return count;
 }
 
@@ -270,7 +270,7 @@ async function restoreBackup(manifestKey, targetName, targetId) {
       throw new Error("Restore target name and database ID do not match");
     }
     const targetCfg = { ...cfg, databaseId: targetId };
-    if (await getTableCount(targetCfg) !== 0) {
+    if (await getTableCount(targetCfg, true) !== 0) {
       throw new Error("Restore target must be empty; refusing to merge into an existing database");
     }
 
