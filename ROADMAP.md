@@ -22,10 +22,10 @@ This roadmap is outcome-based. Set dates after confirming the pilot school, data
 - [x] Document the Better Auth/D1 compatibility spike, migration boundary and security test matrix in `AUTH_SPIKE.md`.
 - [x] Add a minimal root package manifest and lockfile for dependency-free security checks.
 - [x] Add a dependency-free secret scanner with self-tests and fail-closed explicit scan targets.
-- [x] Add Node built-in Worker route/security smoke tests for health, method rejection, unknown routes, error redaction, bodyless `HEAD` responses and security headers on rejected/missing routes (13/13 local tests currently pass).
+- [x] Add Node built-in Worker route/security smoke tests for health, method rejection, unknown routes, error redaction, bodyless `HEAD` responses and security headers on rejected/missing routes (16/16 tests pass in GitHub Actions).
 - [x] Add GitHub Actions CI for pushes and pull requests: Node 22, locked dependency install, full test suite and secret scan. First hosted run is pending.
 - [x] Identify Wrangler 4.171.0 as the stable npm release observed on 2026-12-05; registry installation and lockfile generation remain blocked by npm DNS resolution (`EAI_AGAIN`).
-- [x] Add a database migration test suite using Node's built-in SQLite module; publication snapshot guard tests pass locally on Node 22.16.
+- [x] Add a database migration test suite using Node's built-in SQLite module; the complete four-migration chain, migration markers, foreign-key integrity and publication triggers pass in GitHub Actions (16/16 tests total).
 - [x] Add migration `0004_publication_version_guard.sql` so a result sheet cannot become published without a matching immutable publication version.
 - [ ] Review and apply migration 0004 to the dedicated D1 database after confirming backup/rollback readiness.
 - [ ] Add a package-managed Wrangler build/deploy pipeline with a verified lockfile; current Worker has no Wrangler package and must not import Better Auth until bundling is verified.
