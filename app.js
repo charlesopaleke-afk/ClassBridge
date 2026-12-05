@@ -524,7 +524,8 @@ function renderAssessments(){
   assessmentComponents.push({id:`ac-demo-${assessmentComponents.length+1}`,name,kind,maxScore,...assessmentScope});dialog.close();renderAssessmentRows();notify("Assessment component added to this demo session only.");
  });
 }
-\n
+
+
 const resultDrafts=[];
 let resultScope={session:"2026/2027",term:"First term",classId:"c5",subjectId:"sub1"};
 let resultWorking={};
@@ -614,13 +615,19 @@ function showPage(page) {
     window.location.hash = page;
     return;
   }
-  if (page === "assessments") {\n    breadcrumbPage.textContent = "Assessment Management";\n    renderAssessments();\n    window.location.hash = page;\n    return;\n  }
+  if (page === "assessments") {
+    breadcrumbPage.textContent = "Assessment Management";
+    renderAssessments();
+    window.location.hash = page;
+    return;
+  }
   if (page === "results") {
     breadcrumbPage.textContent = "Results & Score Entry";
     renderResults();
     window.location.hash = page;
     return;
-  }\n  const details = pageDetails[page];
+  }
+  const details = pageDetails[page];
   if (!details) return;
   breadcrumbPage.textContent = details[0];
   pageContent.innerHTML = `
