@@ -251,6 +251,9 @@ async function restoreBackup(manifestKey, targetName, targetId) {
     if (manifest.format !== "classbridge-encrypted-d1-backup" ||
         manifest.formatVersion !== 1 ||
         manifest.databaseId !== cfg.databaseId ||
+        manifest.encryption !== "AES-256-GCM" ||
+        !Number.isSafeInteger(Number(manifest.plaintextBytes)) ||
+        !Number.isSafeInteger(Number(manifest.archiveBytes)) ||
         typeof manifest.archiveObject !== "string" ||
         !manifest.archiveObject.startsWith("classbridge-db/") ||
         !manifest.archiveObject.endsWith(".sql.enc") ||
@@ -259,8 +262,10 @@ async function restoreBackup(manifestKey, targetName, targetId) {
       throw new Error("Backup manifest is invalid or belongs to another source database");
     }
     const archive = await getObject(cfg, manifest.archiveObject);
+    if (archive.length !== Number(manifest.archiveBytes)) throw new Error("Encrypted archive size mismatch");
     if (sha256(archive) !== manifest.archiveSha256) throw new Error("Encrypted archive checksum mismatch");
     const plaintext = decryptBackup(archive, cfg.key);
+    if (plaintext.length !== Number(manifest.plaintextBytes)) throw new Error("Decrypted SQL size mismatch");
     if (sha256(plaintext) !== manifest.plaintextSha256) throw new Error("Decrypted SQL checksum mismatch");
     await writeFile(sqlPath, plaintext, { mode: 0o600 });
 
