@@ -8,7 +8,7 @@ export function authorizeScoreEntry({access,sheet,teacherAssignments=[]}){
  if(access.role==="teacher"&&!teacherAssignments.some(a=>a.school_id===sheet.school_id&&a.teacher_membership_id===access.membershipId&&a.academic_session_id===sheet.academic_session_id&&a.class_id===sheet.class_id&&a.subject_id===sheet.subject_id&&(a.class_arm_id==null||a.class_arm_id===sheet.class_arm_id)))return{allowed:false,reason:"teacher_assignment_required"};
  return{allowed:true,schoolId:access.schoolId,membershipId:access.membershipId};
 }
-export function validateScoreEntries({entries,components,enrolledStudentIds,maxEntries=100}){
+export function validateScoreEntries({entries,components,enrolledStudentIds,maxEntries=98}){
  if(!Array.isArray(entries)||!entries.length)return{valid:false,reason:"entries_required"};if(entries.length>maxEntries)return{valid:false,reason:"too_many_entries"};
  const cm=new Map(components.map(c=>[c.id,c])),enrolled=new Set(enrolledStudentIds),seen=new Set(),counts={scored:0,missing:0,absent:0,exempt:0},normalized=[];
  for(const e of entries){if(!e||typeof e!=="object"||Array.isArray(e))return{valid:false,reason:"invalid_entry"};if(Object.keys(e).some(k=>!KEYS.has(k)))return{valid:false,reason:"unexpected_entry_field"};
@@ -29,7 +29,7 @@ export async function saveResultScoreBatch({db,profileId,sheetId,entries,request
  const memberships=mr.results||[],access=resolveSchoolAccess({profileId,schoolId:sheet.school_id,memberships});
  const ar=access.allowed&&access.role==="teacher"?await db.prepare("SELECT school_id, teacher_membership_id, academic_session_id, class_id, class_arm_id, subject_id FROM teacher_assignments WHERE school_id = ? AND teacher_membership_id = ? AND academic_session_id = ? AND class_id = ? AND subject_id = ? AND (class_arm_id IS NULL OR class_arm_id = ?)").bind(sheet.school_id,access.membershipId,sheet.academic_session_id,sheet.class_id,sheet.subject_id,sheet.class_arm_id).all():{results:[]};
  const auth=authorizeScoreEntry({access,sheet,teacherAssignments:ar.results||[]});if(!auth.allowed)return{ok:false,status:auth.reason==="result_sheet_locked"?409:403,error:auth.reason};
- if(!Array.isArray(entries)||!entries.length||entries.length>100)return{ok:false,status:400,error:entries?.length>100?"too_many_entries":"entries_required"};
+ if(!Array.isArray(entries)||!entries.length||entries.length>98)return{ok:false,status:400,error:entries?.length>98?"too_many_entries":"entries_required"};
  const[cr,er]=await Promise.all([
  db.prepare("SELECT id, max_score FROM assessment_components WHERE school_id = ? AND assessment_template_id = ? ORDER BY sequence_number").bind(sheet.school_id,sheet.assessment_template_id).all(),
  db.prepare("SELECT student_id FROM student_enrolments WHERE school_id = ? AND academic_session_id = ? AND class_id = ? AND (? IS NULL OR class_arm_id = ?) AND admission_status IN ('enrolled','promoted','repeated')").bind(sheet.school_id,sheet.academic_session_id,sheet.class_id,sheet.class_arm_id,sheet.class_arm_id).all()]);
