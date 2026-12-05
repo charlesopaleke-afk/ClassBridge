@@ -2,6 +2,13 @@
 -- Apply after 0003_result_integrity_guards.sql. Do not edit earlier applied migrations.
 PRAGMA foreign_keys = ON;
 
+CREATE TRIGGER result_sheets_no_direct_published_insert
+BEFORE INSERT ON result_sheets
+WHEN NEW.status = 'published'
+BEGIN
+  SELECT RAISE(ABORT, 'result sheets must pass through approval and versioned publication');
+END;
+
 CREATE TRIGGER result_sheets_publish_requires_version
 BEFORE UPDATE OF status ON result_sheets
 WHEN NEW.status = 'published'
