@@ -45,7 +45,9 @@ Authentication schema changes are a separate pending migration. Follow `AUTH_SPI
 
 ## Deploy Worker
 
-After reviewing the source and configuration:
+The current repository still has no `package.json` or lockfile. The deployed Worker is plain JavaScript and has no npm dependencies. Before introducing Better Auth or any other npm package, add and commit a package manifest and lockfile, verify a local Wrangler build, and confirm the intended deployment workflow. Do not deploy a package-dependent Worker through the existing direct source-upload path unless its bundling behavior has been verified.
+
+After reviewing the source, dependency lockfile and configuration:
 
 ```sh
 npx wrangler deploy
