@@ -48,7 +48,7 @@ D1 is the initial pilot database, not an unconditional forever choice. Review it
 - Calculation rules are school-configurable and versioned/snapshotted.
 - Submission, approval and publication are separate actions.
 - Published results cannot be silently edited; corrections require authorization, reason, versioning and audit.
-- Every request is authorized server-side and scoped to the correct school.
+- Every request is authorized server-side and scoped to the correct school. The authorization primitives fail closed unless the authenticated profile has an active membership in the selected school.
 - Parent-child relationships are verified, never inferred from a name alone.
 
 ## Root-level project documents
@@ -75,6 +75,8 @@ D1 is the initial pilot database, not an unconditional forever choice. Review it
 - [Publication guard tests](publication-guard.test.mjs)
 - [Full migration-chain tests](migration-chain.test.mjs)
 - [Score edit-stage regression tests](score-edit-stage.test.mjs)
+- [Server-side school authorization primitives](authorization.mjs)
+- [School authorization regression tests](authorization.test.mjs)
 
 ## Definition of pilot success
 A pilot school can configure its academic structure, register learners, assign teachers, enter and validate marks, review and publish results, and give parents/students accurate downloadable report cards—with no unauthorized access or unexplained score changes.
