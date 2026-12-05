@@ -21,7 +21,7 @@ ClassBridge processes children's information. Security and privacy are product r
 - Enforce permissions on server and database, not only in UI.
 - Resolve school membership from authenticated identity and verified membership records.
 - Validate school ownership on every read, write, import, export and file operation.
-- Use PostgreSQL Row Level Security (RLS) where supported; default to deny.
+- The pilot uses Cloudflare D1, which does not provide PostgreSQL Row Level Security (RLS). Keep database access exclusively inside the Worker; derive the active school from the authenticated membership, scope every query by that school, reinforce relationships with composite foreign keys, and default to deny.
 - Test cross-school access attempts.
 - Parents access verified linked children only; students access themselves only.
 - Teachers access assigned classes/subjects only.
