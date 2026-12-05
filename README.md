@@ -104,4 +104,13 @@ The dependency-free responsive shell now includes a synthetic student register, 
 ### Attendance Management preview
 The Attendance workspace provides a daily class register, class/date selection, Present/Absent/Late/Excused statuses, a mark-all-present shortcut, attendance totals, and per-learner/date upsert behavior to avoid duplicate entries. It requires every active learner in the selected class to be marked before saving. The current preview stores records in memory only; it does not write to D1 or a live school account.
 - [Attendance management UI regression tests](attendance-management.test.mjs)
-\n\n### Assessment Management preview\nThe Assessment workspace configures components within an academic session, term, class and subject. It supports continuous assessments, tests, projects, practicals and examinations; validates whole-number maximum scores, duplicate component names within a scope and a 100-mark aggregate ceiling; and displays configured and unallocated marks. Sample configurations are illustrative, not school-approved grading policy. The preview is in-memory only and does not persist to D1 or a live school account. Grading bands and calculation policies still require explicit approval from the pilot school.\n- [Assessment management UI regression tests](assessment-management.test.mjs)\n
+
+
+### Assessment Management preview
+The Assessment workspace configures components within an academic session, term, class and subject. It supports continuous assessments, tests, projects, practicals and examinations; validates whole-number maximum scores, duplicate component names within a scope and a 100-mark aggregate ceiling; and displays configured and unallocated marks. Sample configurations are illustrative, not school-approved grading policy. The preview is in-memory only and does not persist to D1 or a live school account. Grading bands and calculation policies still require explicit approval from the pilot school.
+- [Assessment management UI regression tests](assessment-management.test.mjs)
+
+
+### Results & Score Entry preview
+The Results workspace builds a draft score sheet from the selected session, term, class and subject assessment components. Each learner/component cell distinguishes Missing, Scored, Absent and Exempt; numeric scores must be between zero and the component maximum. Incomplete drafts can be saved but are clearly flagged and cannot be treated as ready for submission. Drafts are keyed by scope and held in browser memory only. There is no D1 write, score submission, approval or publication in this preview.
+- [Results and score-entry UI regression tests](results-score-entry.test.mjs)
