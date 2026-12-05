@@ -36,7 +36,22 @@ export CLOUDFLARE_ACCOUNT_ID='75ace7fc5e909a13b22abc2fa3fbe69d'
 npm run backup:create
 ```
 
-The Cloudflare API token needs only the account-level permissions required for D1 read/export and R2 object read/write. Do not use a Global API Key. Wrangler must be pinned and installed from the reviewed project lockfile once npm registry access is available. The current repository intentionally does not pretend Wrangler is installed.
+The Cloudflare API token needs only the account-level permissions required for D1 read/export and R2 object read/write. Do not use a Global API Key. The repository also provides a manual GitHub Actions backup workflow. It installs the exact Wrangler version `4.171.0` ephemerally in the hosted runner; it does not modify the project lockfile or deploy the Worker.
+
+## Run the backup from GitHub Actions
+
+The repository includes a manual workflow at **Actions → ClassBridge encrypted D1 backup**. This avoids requiring Wrangler on a local workstation. It is intentionally manual until the first archive and isolated restore have been verified.
+
+One-time setup:
+
+1. Generate a 32-byte key on a trusted machine with Node.js: `node backup.mjs generate-key`.
+2. Store the key in a password manager and keep a separate offline recovery copy. Do not paste it into an issue, pull request, commit, workflow input or chat.
+3. Create a narrowly scoped Cloudflare API token with account D1 read/export and R2 object read/write permissions. Do not use a Global API Key.
+4. In the private GitHub repository, open **Settings → Secrets and variables → Actions** and add two repository secrets: `CLASSBRIDGE_BACKUP_KEY` (the base64 key) and `CLASSBRIDGE_CLOUDFLARE_API_TOKEN` (the scoped token).
+5. Open **Actions → ClassBridge encrypted D1 backup → Run workflow**. Do not enable a schedule until this first manual run succeeds and a separate isolated restore passes.
+6. Confirm the run reports `status: verified` and that both encrypted archive and manifest objects appear in the private R2 bucket. The workflow output contains object keys and checksums, never the encryption key.
+
+If either secret is absent, the workflow fails before starting an export. Never print, echo or add either secret to repository files. Rotate a compromised token/key and retain the previous key for archives encrypted with it.
 
 ## Create a durable backup
 
