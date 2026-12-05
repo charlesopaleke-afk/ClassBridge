@@ -45,7 +45,7 @@ export default {
           backup_storage: "bound_not_implemented"
         });
       } catch {
-        return json({
+        return respond({
           service: "ClassBridge API",
           status: "degraded",
           database: { status: "unavailable" }
@@ -54,7 +54,7 @@ export default {
     }
 
     if (url.pathname === "/") {
-      return json({
+      return respond({
         name: "ClassBridge",
         description: "School management and academic reporting for Nigerian schools.",
         status: "database-foundation",
