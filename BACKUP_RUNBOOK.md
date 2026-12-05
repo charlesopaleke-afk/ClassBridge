@@ -39,7 +39,7 @@ Use a trusted, authorized workstation with the repository checked out, Node/Wran
 
 ## Migration release gate
 
-Do not apply migration `0004_publication_version_guard.sql` to production until:
+Migrations `0004_publication_version_guard.sql` through `0008_invitation_acceptance_guard.sql` are committed but not applied remotely. Do not apply any of these pending migrations to production until:
 - a durable encrypted archive is present in `classbridge-backups`;
 - the archive has been read back and checksum-verified;
 - a restore into an isolated D1 database has passed;
