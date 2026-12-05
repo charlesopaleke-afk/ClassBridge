@@ -46,3 +46,8 @@ test("staff directory table remains horizontally usable on mobile", () => {
   assert.ok(css.includes(".staff-table{min-width:850px}"));
   assert.ok(css.includes("@media(max-width:700px){.staff-table"));
 });
+
+test("teaching staff can only be assigned to a class-subject pair configured for the active session", () => {
+  assert.ok(js.includes("demoAssignments.some(a=>a.session===academicSession && a.classId===classId && a.subjectId===subjectId)"));
+  assert.ok(js.includes("Choose a class and subject already assigned for the current academic session."));
+});
