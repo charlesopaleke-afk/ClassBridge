@@ -12,7 +12,7 @@ ClassBridge processes children's information. Security and privacy are product r
 - Use separate credentials for development, staging and production. Rotate any credential that may have entered source control, a client bundle, an issue, a log or a chat.
 - A publishable key may be used in the frontend only when the provider explicitly documents it as public and its permissions are appropriately restricted. It must never be confused with a secret/service-role key.
 - Do not rely on hiding an endpoint or key. Enforce authentication, authorization, validation, rate limits and tenant isolation on the server for every privileged operation.
-- Before release, scan source, build output, source maps, deployment configuration and Git history for secrets. Verify that no privileged token appears in browser network responses or storage.
+- Run `npm run security:test` and `npm run security:scan` before release, then scan the actual frontend build and source maps with `npm run security:scan -- dist`. The scanner checks the current workspace for common cloud, source-control, payment, AI-provider, bearer-token, private-key and hard-coded credential patterns; it is heuristic and cannot guarantee detection of every secret. It does not inspect Git history, so use a dedicated history scanner/audit when reviewing prior commits. Verify that no privileged token appears in browser network responses or storage.
 - Never return secrets from health/configuration endpoints or echo submitted credentials in errors.
 
 ## Data minimization
@@ -62,6 +62,8 @@ ClassBridge processes children's information. Security and privacy are product r
 - Store report cards privately and use authorized, short-lived download access.
 
 ## Application and infrastructure
+
+The current API responses set `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, a restrictive API Content Security Policy, `Referrer-Policy: no-referrer` and a restrictive `Permissions-Policy`. These headers are defence-in-depth; they do not replace authentication, authorization or correct CORS/CSRF configuration.
 - Enforce HTTPS and secure session/cookie settings.
 - Use an explicit allowlist of trusted frontend origins for credentialed CORS; never reflect arbitrary Origin values or combine wildcard origins with credentials.
 - Protect state-changing requests against CSRF and validate Origin/Host where applicable.
