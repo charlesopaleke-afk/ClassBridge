@@ -68,6 +68,7 @@ D1 is the initial pilot database, not an unconditional forever choice. Review it
 - [Architecture decisions](ARCHITECTURE.md)
 - [Deployment and database operations](OPERATIONS.md)
 - [D1 backup and restore runbook](BACKUP_RUNBOOK.md)
+- [GitHub Actions CI workflow](.github/workflows/ci.yml) — runs the locked install, complete tests and secret scan on pushes and pull requests.
 - [Dependency-free secret scanner](secret-scan.mjs)
 - [Worker security smoke tests](worker.test.mjs)
 - [Publication guard tests](publication-guard.test.mjs)
@@ -80,6 +81,6 @@ Fees/payments, payroll, transport, library, timetable optimization, biometric at
 
 ## Repository conventions
 - Keep files at the repository root; do not create `src/`, `docs/`, `public/`, `database/` or other subfolders.
-- Keep secrets, credentials, real student data and production exports out of Git. Run `npm run test:all` before each release; scan the generated frontend build separately with `npm run security:scan -- dist`.
+- Keep secrets, credentials, real student data and production exports out of Git. GitHub Actions runs `npm run test:all` on pushes and pull requests; run it locally before each release; scan the generated frontend build separately with `npm run security:scan -- dist`.
 - Use synthetic data for development and demos.
 - Update the relevant root-level specification before changing grading, result workflow, access or tenancy behavior.
