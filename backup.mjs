@@ -172,11 +172,18 @@ async function createBackup() {
   const temp = await mkdtemp(join(tmpdir(), "classbridge-backup-"));
   const sqlPath = join(temp, "classbridge-db.sql");
   try {
+    const appliedMigrations = await getAppliedMigrations(cfg);
+    const tableCount = await getTableCount(cfg);
     await runWrangler(cfg, [
-      "d1", "export", cfg.databaseName, "--remote", `--output=${sqlPath}`
+      "d1", "export", cfg.databaseName, "--remote", `--output=${sqlPath}`, "--skip-confirmation"
     ]);
     const plaintext = await readFile(sqlPath);
     if (!plaintext.length) throw new Error("D1 export returned an empty SQL file");
+    const migrationsAfterExport = await getAppliedMigrations(cfg);
+    const tablesAfterExport = await getTableCount(cfg);
+    if (JSON.stringify(migrationsAfterExport) !== JSON.stringify(appliedMigrations) || tablesAfterExport !== tableCount) {
+      throw new Error("D1 schema changed during export; discard this archive and retry");
+    }
 
     const encrypted = encryptBackup(plaintext, cfg.key);
     const timestamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
@@ -193,8 +200,8 @@ async function createBackup() {
       plaintextSha256: sha256(plaintext),
       archiveBytes: encrypted.length,
       archiveSha256: sha256(encrypted),
-      appliedMigrations: await getAppliedMigrations(cfg),
-      tableCount: await getTableCount(cfg),
+      appliedMigrations,
+      tableCount,
       archiveObject: archiveKey
     };
 
@@ -232,6 +239,10 @@ async function createBackup() {
 async function restoreBackup(manifestKey, targetName, targetId) {
   assertRestoringToIsolatedDatabase(targetName, targetId);
   const cfg = config();
+  if (typeof manifestKey !== "string" || !manifestKey.startsWith("classbridge-db/") ||
+      !manifestKey.endsWith(".manifest.json")) {
+    throw new Error("Restore requires a manifest object key from the ClassBridge backup prefix");
+  }
   const temp = await mkdtemp(join(tmpdir(), "classbridge-restore-"));
   const sqlPath = join(temp, "classbridge-restore.sql");
   try {
@@ -240,7 +251,11 @@ async function restoreBackup(manifestKey, targetName, targetId) {
     if (manifest.format !== "classbridge-encrypted-d1-backup" ||
         manifest.formatVersion !== 1 ||
         manifest.databaseId !== cfg.databaseId ||
-        typeof manifest.archiveObject !== "string") {
+        typeof manifest.archiveObject !== "string" ||
+        !manifest.archiveObject.startsWith("classbridge-db/") ||
+        !manifest.archiveObject.endsWith(".sql.enc") ||
+        !Array.isArray(manifest.appliedMigrations) ||
+        !Number.isSafeInteger(Number(manifest.tableCount))) {
       throw new Error("Backup manifest is invalid or belongs to another source database");
     }
     const archive = await getObject(cfg, manifest.archiveObject);
@@ -254,12 +269,15 @@ async function restoreBackup(manifestKey, targetName, targetId) {
     if (targetPayload.result?.name !== targetName) {
       throw new Error("Restore target name and database ID do not match");
     }
+    const targetCfg = { ...cfg, databaseId: targetId };
+    if (await getTableCount(targetCfg) !== 0) {
+      throw new Error("Restore target must be empty; refusing to merge into an existing database");
+    }
 
     await runWrangler(cfg, [
       "d1", "execute", targetName, "--remote", `--file=${sqlPath}`, "--yes"
     ]);
 
-    const targetCfg = { ...cfg, databaseId: targetId };
     const tableCount = await getTableCount(targetCfg);
     if (tableCount !== Number(manifest.tableCount)) {
       throw new Error(`Restored table count mismatch: expected ${manifest.tableCount}, got ${tableCount}`);
