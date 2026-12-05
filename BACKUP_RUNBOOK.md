@@ -16,7 +16,7 @@ Status: encrypted backup tooling and automated verification are committed. A dur
 
 ## Tooling committed to the repository
 
-`backup.mjs` uses Node built-ins and the supported Wrangler D1 export command. It encrypts the SQL export with AES-256-GCM, uploads only the encrypted archive and a non-sensitive manifest to the private R2 bucket, reads both objects back, verifies SHA-256 checksums, decrypts the read-back archive and verifies the plaintext checksum.
+`backup.mjs` uses Node built-ins and the supported Wrangler D1 export command. It encrypts the SQL export with AES-256-GCM, uploads only the encrypted archive and a non-sensitive manifest to the private R2 bucket, reads both objects back, verifies SHA-256 checksums, decrypts the read-back archive and verifies the plaintext checksum. Its manifest records the encryption algorithm and a SHA-256 fingerprint of the key, never the key itself.
 
 The restore command refuses the production database ID/name, requires an existing empty isolated D1 database, verifies the archive and manifest before import, then checks restored table count, migration versions and foreign-key integrity.
 
