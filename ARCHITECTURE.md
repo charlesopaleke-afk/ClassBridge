@@ -10,7 +10,7 @@ Last updated: 2026-12-05
 | Database | Cloudflare D1 `classbridge-db` | Relational school and academic records | Created; initial schema applied |
 | Object storage | Cloudflare R2 `classbridge-backups` | Private backup archives | Created; no backup job yet |
 | Frontend | React + TypeScript PWA | Admin, teacher, parent and student experiences | Not started |
-| Authentication | Managed identity provider | Sign-in, verification, recovery and sessions | Decision pending |
+| Authentication | Better Auth (recommended candidate) | Email/password, verification, recovery and sessions | Decision recorded; compatibility spike pending |
 | Off-platform backup | Google Drive | Independent backup copy | Deferred |
 
 The Worker has D1 binding `DB` and R2 binding `BACKUPS`. The `/health` endpoint checks the database connection and migration version. The D1 schema now contains the initial academic setup and assessment/results tables. Database triggers enforce key result scope and score rules, valid lifecycle transitions, append-only events and immutable published snapshots. The runtime health URL still needs an external request test.
@@ -49,3 +49,7 @@ References:
 ## Repository convention
 
 All project files, SQL migrations, Worker source and configuration remain at the repository root. Do not introduce project subfolders.
+
+## Authentication direction
+
+See [AUTH_DECISION.md](AUTH_DECISION.md). Better Auth is the recommended candidate because it documents native D1 support and built-in email/password flows. It is not yet installed or deployed. A Worker/D1 compatibility spike must validate migrations, cookie handling, email callbacks, session revocation and D1 transaction limitations before production adoption. Email delivery requires a separate transactional provider.
