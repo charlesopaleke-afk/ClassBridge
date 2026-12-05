@@ -4,6 +4,14 @@ Status: compatibility design reviewed; executable integration remains blocked on
 
 Initial dependency baseline: Better Auth **1.7.29** (latest stable observed on 2026-12-05). Pin the exact version in the package manifest and lockfile for the spike; do not use the 1.8 beta channel for this first compatibility test. Re-check release notes and security advisories before installing.
 
+## Latest execution checkpoint — 2026-12-05
+
+- The repository's dependency-free verification command `npm run test:all` passed locally on Node 22.16.0: 12/12 Node tests, 11/11 secret-scanner self-tests, and the repository secret scan.
+- The Node built-in SQLite test runner emits its documented experimental-feature warning in this runtime; the tests still pass.
+- A fresh npm registry check at 08:24 UTC failed with `EAI_AGAIN getaddrinfo registry.npmjs.org`. Wrangler 4.171.0 and Better Auth 1.7.29 therefore remain uninstalled; no package lockfile for those dependencies has been generated.
+- The latest repository changes have not been deployed to the Worker. The production D1 migration 0004 remains unapplied pending a verified backup/rollback procedure.
+- Next gate: restore npm registry access, install exact pinned dependencies, generate and commit the real lockfile, then prove a local package-aware Worker bundle before adding auth code.
+
 ## Verified integration direction
 
 The current Better Auth documentation supports Cloudflare D1 as a native database binding. The compatibility spike should use Better Auth's built-in D1/Kysely integration rather than adding Drizzle or a community Cloudflare adapter without a concrete need.
