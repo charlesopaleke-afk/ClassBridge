@@ -84,6 +84,6 @@ A D1 export job, an R2 bucket binding, an untested archive or a successful local
 
 - Preserve the encryption key independently of Cloudflare and the R2 account.
 - Retain at least three known-good backups and document the retention owner.
-- If a key is rotated, retain the old key until every archive encrypted with it has expired under the approved retention policy.
+- If a key is rotated, retain the old key until every archive encrypted with it has expired under the approved retention policy. The manifest key fingerprint identifies which key matches an archive without revealing the key.
 - Keep the last known-good archive if a new export, upload, read-back, decrypt or restore test fails.
 - Google Drive backup is intentionally deferred.
