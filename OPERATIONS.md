@@ -62,7 +62,21 @@ Authentication schema changes are a separate pending migration. Follow `AUTH_SPI
 
 The repository now has a minimal root `package.json` and lockfile for the dependency-free security scanner. This is not yet the package-managed Worker build pipeline: Wrangler and Better Auth are not installed, and the deployed Worker remains plain JavaScript. Before introducing Better Auth or any npm package, pin Wrangler and the auth dependency, update the lockfile, verify a local package-aware Worker build, and confirm the intended deployment workflow. Do not deploy a package-dependent Worker through the existing direct source-upload path unless its bundling behavior has been verified.
 
-Run the repository's security checks before deployment:\n\n```sh\nnpm ci\nnpm run security:test\nnpm run security:scan\n```\n\nAfter the frontend build exists, scan its generated output and source maps explicitly (the directory must exist or the scanner fails closed):\n\n```sh\nnpm run security:scan -- dist\n```\n\nAfter reviewing the source, dependency lockfile and configuration:
+Run the repository's security checks before deployment:
+
+```sh
+npm ci
+npm run security:test
+npm run security:scan
+```
+
+After the frontend build exists, scan its generated output and source maps explicitly (the directory must exist or the scanner fails closed):
+
+```sh
+npm run security:scan -- dist
+```
+
+After reviewing the source, dependency lockfile and configuration:
 
 ```sh
 npx wrangler deploy
