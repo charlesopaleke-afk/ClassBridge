@@ -60,6 +60,8 @@ D1 is the initial pilot database, not an unconditional forever choice. Review it
 - [Initial D1 migration](0001_initial.sql)
 - [Worker entry point](worker.js)
 - [Wrangler configuration](wrangler.toml)
+- [Architecture decisions](ARCHITECTURE.md)
+- [Deployment and database operations](OPERATIONS.md)
 
 ## Definition of pilot success
 A pilot school can configure its academic structure, register learners, assign teachers, enter and validate marks, review and publish results, and give parents/students accurate downloadable report cards—with no unauthorized access or unexplained score changes.
