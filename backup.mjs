@@ -9,6 +9,7 @@ import { execFile } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
@@ -126,19 +127,34 @@ async function getObject(cfg, key) {
   return Buffer.from(await response.arrayBuffer());
 }
 
-async function getAppliedMigrations(cfg) {
+async function queryD1(cfg, sql) {
   const response = await cloudflareRequest(
     cfg,
     `/d1/database/${encodeURIComponent(cfg.databaseId)}/query`,
     {
       method: "POST",
       contentType: "application/json",
-      body: JSON.stringify({ sql: "SELECT version FROM schema_migrations ORDER BY version" })
+      body: JSON.stringify({ sql })
     }
   );
   const payload = await response.json();
-  if (payload.success !== true) throw new Error("Unable to read applied D1 migrations");
-  return payload.result?.[0]?.results?.map(row => row.version) || [];
+  if (payload.success !== true) throw new Error("D1 verification query failed");
+  return payload.result || [];
+}
+
+async function getAppliedMigrations(cfg) {
+  const result = await queryD1(cfg, "SELECT version FROM schema_migrations ORDER BY version");
+  return result[0]?.results?.map(row => row.version) || [];
+}
+
+async function getTableCount(cfg) {
+  const result = await queryD1(
+    cfg,
+    "SELECT COUNT(*) AS table_count FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name != '_cf_KV'"
+  );
+  const count = Number(result[0]?.results?.[0]?.table_count);
+  if (!Number.isSafeInteger(count) || count < 1) throw new Error("Unable to verify source D1 table count");
+  return count;
 }
 
 async function runWrangler(cfg, args) {
@@ -178,6 +194,7 @@ async function createBackup() {
       archiveBytes: encrypted.length,
       archiveSha256: sha256(encrypted),
       appliedMigrations: await getAppliedMigrations(cfg),
+      tableCount: await getTableCount(cfg),
       archiveObject: archiveKey
     };
 
@@ -242,33 +259,15 @@ async function restoreBackup(manifestKey, targetName, targetId) {
       "d1", "execute", targetName, "--remote", `--file=${sqlPath}`, "--yes"
     ]);
 
-    const checkResponse = await cloudflareRequest(
-      cfg,
-      `/d1/database/${encodeURIComponent(targetId)}/query`,
-      {
-        method: "POST",
-        contentType: "application/json",
-        body: JSON.stringify({
-          sql: "SELECT (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%') AS table_count; PRAGMA foreign_key_check;"
-        })
-      }
-    );
-    const checkPayload = await checkResponse.json();
-    if (checkPayload.success !== true) throw new Error("Restored D1 integrity query failed");
-    const tableCount = checkPayload.result?.[0]?.results?.[0]?.table_count;
-    if (Number(tableCount) !== 26) throw new Error(`Restored table count mismatch: expected 26, got ${tableCount}`);
-
-    const migrationResponse = await cloudflareRequest(
-      cfg,
-      `/d1/database/${encodeURIComponent(targetId)}/query`,
-      {
-        method: "POST",
-        contentType: "application/json",
-        body: JSON.stringify({ sql: "SELECT version FROM schema_migrations ORDER BY version" })
-      }
-    );
-    const migrationPayload = await migrationResponse.json();
-    const restoredMigrations = migrationPayload.result?.[0]?.results?.map(row => row.version) || [];
+    const targetCfg = { ...cfg, databaseId: targetId };
+    const tableCount = await getTableCount(targetCfg);
+    if (tableCount !== Number(manifest.tableCount)) {
+      throw new Error(`Restored table count mismatch: expected ${manifest.tableCount}, got ${tableCount}`);
+    }
+    const foreignKeyResults = await queryD1(targetCfg, "PRAGMA foreign_key_check");
+    const foreignKeyViolations = foreignKeyResults[0]?.results || [];
+    if (foreignKeyViolations.length) throw new Error("Restored D1 contains foreign-key violations");
+    const restoredMigrations = await getAppliedMigrations(targetCfg);
     if (JSON.stringify(restoredMigrations) !== JSON.stringify(manifest.appliedMigrations)) {
       throw new Error("Restored migration versions do not match the backup manifest");
     }
@@ -301,7 +300,7 @@ async function main() {
   throw new Error("Usage: node backup.mjs <generate-key|create|restore ...>");
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch(error => {
     process.stderr.write(`Backup operation failed: ${error.message}\n`);
     process.exitCode = 1;
