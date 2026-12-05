@@ -49,6 +49,7 @@ This roadmap is outcome-based. Set dates after confirming the pilot school, data
 - [ ] Repeat the transaction/concurrency test through the exact Worker `env.DB.batch()` binding and request/session runtime after the package-managed Worker build is available; only then expose authenticated Worker routes.
 - [x] Add fail-closed resource-scope helpers and tests for teacher assignments (school/session/class/arm/subject) and verified parent-child published-result access.
 - [ ] Wire resource-scope helpers into authenticated Worker routes after Better Auth/session validation; each assignment and parent link must be loaded from D1 on the server.
+- [ ] Model a verified, school-scoped profile-to-student identity link before enabling student self-service records.
 - Implement authentication, profiles, school and membership model.
 - Add migrations, synthetic seed data, automated tests and audit infrastructure.
 - [x] Document the D1 backup/restore runbook and verify the dedicated R2 bucket is currently empty; the completed export could not be retrieved from this restricted execution environment.
