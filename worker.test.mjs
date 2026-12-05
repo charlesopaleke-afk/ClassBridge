@@ -66,3 +66,21 @@ test("state-changing methods are not enabled before authentication exists", asyn
     assert.deepEqual(await response.json(), { error: "method_not_allowed" });
   }
 });
+
+test("HEAD returns the matching status and headers without a response body", async () => {
+  for (const path of ["/", "/health"]) {
+    const get = await worker.fetch(request(path), mockEnv());
+    const head = await worker.fetch(request(path, "HEAD"), mockEnv());
+    assert.equal(head.status, get.status);
+    assert.equal(head.headers.get("content-type"), get.headers.get("content-type"));
+    assert.equal(head.headers.get("cache-control"), "no-store");
+    assert.equal(head.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(await head.text(), "");
+  }
+});
+
+test("HEAD on an unknown path is also bodyless", async () => {
+  const response = await worker.fetch(request("/missing", "HEAD"));
+  assert.equal(response.status, 404);
+  assert.equal(await response.text(), "");
+});
