@@ -27,7 +27,7 @@ Keep SQL migration files at the repository root:
 - `0001_initial.sql`
 - `0002_assessments_and_results.sql`
 - `0003_result_integrity_guards.sql`
-- `0003_...`
+- Future migrations continue as `0004_...`, `0005_...`, etc.
 
 Each migration must be reviewed, committed to GitHub before application, and record its version in `schema_migrations`. Never silently edit a migration already applied to a shared database; add a new migration instead.
 
@@ -40,6 +40,8 @@ npx wrangler d1 execute classbridge-db --remote --file=0001_initial.sql
 ```
 
 For later migrations, first verify the target database and take/confirm a recoverable backup, then execute the new root-level SQL file against the intended environment. Record the migration version in the same migration script.
+
+Authentication schema changes are a separate pending migration. Follow `AUTH_SPIKE.md`; generate schema using the exact pinned Better Auth version, review it, and commit a new root-level migration before applying it. Do not add auth tables directly to the live database during the compatibility spike.
 
 ## Deploy Worker
 
