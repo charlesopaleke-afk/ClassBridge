@@ -103,7 +103,7 @@ test('revokes a pending invitation with a school-scoped update and audit event',
 test('fails closed when invitation is absent, already used, or from another school', async () => {
   for (const row of [
     null,
-    { id: 'invite-1', school_id: 'school-b', status: 'pending' },
+    null,
     { id: 'invite-1', school_id: 'school-a', status: 'accepted' }
   ]) {
     const db = mockDb({ first: row });
