@@ -53,9 +53,11 @@ This roadmap is outcome-based. Set dates after confirming the pilot school, data
 - [x] Build a synthetic frontend preview for levels, classes, arms, subjects and session-scoped class-subject mappings (not persisted).
 - [x] Build a synthetic student register preview with search, filters and registration validation (not persisted).
 - [x] Build a synthetic staff directory preview with teaching/non-teaching roles, profile fields, search/filters, and class/subject assignment controls (not persisted).
+- [x] Build a synthetic daily attendance register preview with class/date selection, Present/Absent/Late/Excused statuses, completeness validation, summary counts and duplicate-safe per-learner/date upserts (not persisted).
 - [ ] Implement authenticated D1-backed class, subject and assignment endpoints.
 - [ ] Implement authenticated D1-backed student profiles and session enrolments.
 - [ ] Implement authenticated D1-backed staff profiles and teacher assignments.
+- [ ] Implement authenticated D1-backed attendance records, audit events and reporting.
 - Parent invitations and verified parent-child links.
 **Exit:** sample school structure and synthetic learners are configured safely.
 
@@ -106,4 +108,4 @@ Do not launch the pilot until role/tenant isolation, parent-child access, score 
 
 
 ## Frontend implementation notes
-The current vanilla JavaScript shell is an interim preview, not the final React + TypeScript application. Student, academic-structure and staff workflows use synthetic in-memory records only. Do not treat the preview as production data entry. React + TypeScript migration, authenticated API integration, school-scoped authorization, persistence and browser-level QA remain open.
+The current vanilla JavaScript shell is an interim preview, not the final React + TypeScript application. Student, academic-structure, staff and attendance workflows use synthetic in-memory records only. Do not treat the preview as production data entry. React + TypeScript migration, authenticated API integration, school-scoped authorization, persistence and browser-level QA remain open.
