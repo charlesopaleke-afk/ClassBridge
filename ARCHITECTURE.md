@@ -13,7 +13,7 @@ Last updated: 2026-12-05
 | Authentication | Managed identity provider | Sign-in, verification, recovery and sessions | Decision pending |
 | Off-platform backup | Google Drive | Independent backup copy | Deferred |
 
-The Worker has D1 binding `DB` and R2 binding `BACKUPS`. The `/health` endpoint checks the database connection and migration version. The runtime health URL still needs an external request test.
+The Worker has D1 binding `DB` and R2 binding `BACKUPS`. The `/health` endpoint checks the database connection and migration version. The D1 schema now contains the initial academic setup and assessment/results tables. The runtime health URL still needs an external request test.
 
 ## Tenancy model
 
