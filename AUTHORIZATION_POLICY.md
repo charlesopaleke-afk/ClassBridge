@@ -54,5 +54,5 @@ The initial defaults separate teacher entry, leadership review/approval and admi
 
 - `authorization.mjs` contains dependency-free, fail-closed permission primitives.
 - `authorization.test.mjs` covers active membership matching, cross-school denial, inactive membership denial, unknown roles and core role separation.
-- These primitives are not yet wired into Worker routes.
+- These primitives are not yet wired into Worker routes.\n- `result-workflow.mjs` loads active memberships from D1 for the authenticated profile, checks score-entry permission and teacher assignment scope, validates enrolled learners and template components, and commits a bounded score batch with result-event and audit-log records in one D1 batch.\n- The service is deliberately not exposed by `worker.js`: Better Auth session validation, resource-scope integration tests, pilot policy approval and the verified backup/restore gate are still required.
 - Better Auth integration, D1 membership query, session validation, resource-level scopes, audit writes and end-to-end request tests remain required before protected routes are enabled.
