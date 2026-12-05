@@ -87,7 +87,13 @@ if (process.argv.includes("--self-test")) {
   const targets = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
   const findings = [];
   for (const target of (targets.length ? targets : [ROOT])) {
-    walk(path.resolve(ROOT, target), findings);
+    const absolute = path.resolve(ROOT, target);
+    if (!fs.existsSync(absolute)) {
+      process.stderr.write(`Security scan target does not exist: ${target}\\n`);
+      process.exitCode = 2;
+      continue;
+    }
+    walk(absolute, findings);
   }
   if (findings.length) {
     for (const finding of findings) {
