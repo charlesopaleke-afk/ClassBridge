@@ -28,7 +28,7 @@ A D1 batch was executed against a synthetic invited membership. The batch:
 
 Cloudflare returned a CHECK constraint failure. A subsequent query confirmed that the invitation was still pending, the membership remained invited, and the claim and identity-link rows were absent. The writes before the failed sentinel were rolled back.
 
-<badge color="success">Passed on Cloudflare D1</badge>
+**Passed on Cloudflare D1**
 
 ## Concurrent acceptance test
 
