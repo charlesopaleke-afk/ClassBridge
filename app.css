@@ -88,3 +88,19 @@
 .staff-table td:nth-child(5){max-width:190px;line-height:1.5}
 #staffDialog .form-field[hidden]{display:none}
 @media(max-width:700px){.staff-table{min-width:780px}}
+
+/* Attendance management */
+.attendance-controls{display:grid;grid-template-columns:minmax(160px,1fr) minmax(160px,1fr) auto;align-items:end;gap:13px;padding:15px 17px;margin-bottom:14px}
+.attendance-controls .filter-label{gap:6px}
+.attendance-controls .filter-label select,.attendance-controls .filter-label input{height:38px;border:1px solid #e2e9e3;border-radius:7px;padding:0 10px;background:#fff;color:#35463c;font:11px 'DM Sans',sans-serif;width:100%}
+.attendance-control-actions{display:flex;gap:8px}
+.attendance-control-actions button{height:38px;white-space:nowrap}
+.attendance-summary{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:14px}
+.attendance-panel{overflow:hidden}
+.attendance-table{min-width:560px}
+.attendance-table td{vertical-align:middle}
+.attendance-class-label{font-size:10px;color:#69776e}
+.attendance-status-select{width:150px;height:34px;border:1px solid #e0e8e1;border-radius:7px;padding:0 9px;background:#fff;color:#35463c;font:10px 'DM Sans',sans-serif}
+.attendance-footer{display:flex;justify-content:space-between;gap:12px;padding:12px 17px;color:#89958d;font-size:9px;border-top:1px solid #edf1ed}
+.attendance-footer [role="status"]{color:#5b7162}
+@media(max-width:700px){.attendance-controls{grid-template-columns:1fr 1fr;padding:12px;gap:10px}.attendance-control-actions{grid-column:1/-1}.attendance-control-actions button{flex:1;font-size:9px;padding:8px}.attendance-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.attendance-footer{padding:11px 12px;flex-direction:column;gap:5px}.attendance-table{min-width:510px}}
