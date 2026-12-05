@@ -12,6 +12,10 @@ This roadmap is outcome-based. Set dates after confirming the pilot school, data
 **Exit:** school-approved workflow, grading examples and pilot acceptance criteria.
 
 ## Phase 1 — Secure foundation
+- [x] Create dedicated Cloudflare D1 database `classbridge-db`.
+- [x] Apply initial multi-tenant school, identity, academic structure, enrolment, staff, parent-link and audit schema.
+- [x] Create dedicated R2 bucket `classbridge-backups`.
+- [ ] Bind D1 and R2 to `classbridge-api` and verify runtime health.
 - Build responsive app shell and environments.
 - Implement authentication, profiles, school and membership model.
 - Implement server/database authorization and tenant boundaries.
