@@ -20,10 +20,11 @@ const RULES = [
   { name: "Anthropic API key", regex: /\bsk-ant-[A-Za-z0-9_-]{20,}\b/g },
   { name: "npm access token", regex: /\bnpm_[A-Za-z0-9]{30,}\b/g },
   { name: "Slack access token", regex: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g },
-  { name: "Private key material", regex: new RegExp("-----BEGIN " + "(?:RSA |EC |OPENSSH )?PRIVATE KEY-----", "g") },
+  { name: "Bearer token", regex: /\bBearer\s+[A-Za-z0-9._~+/-]{24,}={0,2}/gi },
+  { name: "Private key material", regex: new RegExp("-----BEGIN " + "(?:RSA |DSA |EC |OPENSSH |ENCRYPTED )?PRIVATE KEY-----", "g") },
   {
     name: "Possible hard-coded credential assignment",
-    regex: /\b(?:api[_-]?key|service[_-]?role[_-]?key|private[_-]?key|client[_-]?secret|access[_-]?token|auth[_-]?token|password|secret|bearer)\b\s*[:=]\s*["'`]([^"'`\s]{16,})["'`]/gi
+    regex: /\b(?:api[_-]?key|service[_-]?role(?:[_-]?key)?|private[_-]?key|client[_-]?secret|access[_-]?token|auth[_-]?token|password|secret|bearer)\b\s*[:=]\s*["'`]([^"'`\s]{16,})["'`]/gi
   }
 ];
 
@@ -73,6 +74,7 @@ function selfTest() {
     { label: "OpenAI key", text: "sk-proj-" + "a".repeat(32), expected: true },
     { label: "Anthropic key", text: "sk-ant-" + "a".repeat(32), expected: true },
     { label: "service-role assignment", text: "SERVICE_ROLE_KEY = " + String.fromCharCode(34) + "a_secret_value_longer_than_16" + String.fromCharCode(34), expected: true },
+    { label: "bearer token", text: "Bearer " + "a".repeat(30), expected: true },
     { label: "private key header", text: "-----BEGIN " + "PRIVATE KEY-----", expected: true },
     { label: "runtime environment reference", text: 'const apiKey = process.env.API_KEY;', expected: false },
     { label: "documented placeholder", text: 'const secret = "replace_me_with_a_real_secret";', expected: false }
