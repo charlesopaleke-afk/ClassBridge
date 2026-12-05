@@ -118,9 +118,10 @@ export async function revokeSchoolInvitation({
         "UPDATE school_invitations SET status = 'revoked', revoked_at = ? WHERE id = ? AND school_id = ? AND status = 'pending'"
       ).bind(now, invitationId, permission.schoolId),
       db.prepare(
-        "INSERT INTO audit_logs (id, school_id, actor_membership_id, action, entity_type, entity_id, request_id, metadata_json, created_at) VALUES (?, ?, ?, 'membership.invitation_revoked', 'school_invitation', ?, ?, ?, ?)"
+        "INSERT INTO audit_logs (id, school_id, actor_membership_id, action, entity_type, entity_id, request_id, metadata_json, created_at) SELECT ?, ?, ?, 'membership.invitation_revoked', 'school_invitation', ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM school_invitations WHERE id = ? AND school_id = ? AND status = 'revoked' AND revoked_at = ?)"
       ).bind(idFactory(), permission.schoolId, permission.membershipId,
-        invitationId, requestId, JSON.stringify({ invitation_id: invitationId }), now)
+        invitationId, requestId, JSON.stringify({ invitation_id: invitationId }), now,
+        invitationId, permission.schoolId, now)
     ]);
     if (Array.isArray(results) && resultChanges(results[0]) !== 1) {
       return { ok: false, status: 409, error: "invitation_state_changed" };
