@@ -6,7 +6,7 @@ Initial dependency baseline: Better Auth **1.7.29** (latest stable observed on 2
 
 ## Latest execution checkpoint — 2026-12-05
 
-- The latest hosted GitHub Actions run passed 130/130 tests and the repository secret scan.
+- The latest hosted GitHub Actions run passed 140/140 tests and the repository secret scan.
 - The invitation acceptance suite now exercises a real SQLite-backed D1-compatible adapter for commit, forced rollback and competing requests. This is not a live Cloudflare D1 proof; the real D1 integration test remains a release gate.
 - Backup tooling is now committed in `backup.mjs`: AES-256-GCM encryption, timestamped R2 archive and manifest upload, read-back verification, decryption/checksum checks, and guarded restore into an empty isolated D1 database.
 - The production D1 database still has only migrations 0001–0003 applied. Migrations 0004–0008 remain unapplied.
