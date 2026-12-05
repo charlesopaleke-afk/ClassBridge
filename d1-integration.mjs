@@ -26,7 +26,19 @@ if (databaseId === PRODUCTION_DATABASE_ID) {
   throw new Error("Refusing to run integration tests against the production ClassBridge database");
 }
 
-const endpoint = "/accounts/" + accountId + "/d1/database/" + databaseId + "/query";
+const accountBase = "/accounts/" + accountId;
+const endpoint = accountBase + "/d1/database/" + databaseId + "/query";
+
+async function verifyTargetDatabase() {
+  const response = await fetch("https://api.cloudflare.com/client/v4" + accountBase + "/d1/database/" + databaseId, {
+    headers: { authorization: "Bearer " + apiToken }
+  });
+  const payload = await response.json();
+  if (!response.ok || payload.success !== true ||
+      !payload.result?.name?.startsWith("classbridge-integration-")) {
+    throw new Error("Integration tests are allowed only on a dedicated classbridge-integration-* D1 database");
+  }
+}
 
 async function d1(body) {
   const response = await fetch("https://api.cloudflare.com/client/v4" + endpoint, {
@@ -122,8 +134,8 @@ async function seedFixture(prefix) {
   const raceInvitation = prefix + "-race-invite";
   const rollbackHash = hash(prefix + "-rollback-secret");
   const raceHash = hash(prefix + "-race-secret");
-  const createdAt = "2026-12-05T12:00:00.000Z";
-  const expiresAt = "2026-12-07T12:00:00.000Z";
+  const createdAt = new Date().toISOString();
+  const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
 
   await batch([
     {
@@ -164,6 +176,7 @@ async function inspectInvitation(invitationId, membershipId, profileId) {
 }
 
 async function main() {
+  await verifyTargetDatabase();
   await verifyMigrationChain();
   const prefix = "d1it-" + randomUUID().replaceAll("-", "").slice(0, 12);
   const fixture = await seedFixture(prefix);
