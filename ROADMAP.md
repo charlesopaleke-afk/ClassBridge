@@ -71,7 +71,8 @@ This roadmap is outcome-based. Set dates after confirming the pilot school, data
 - [x] Build a synthetic Results & Score Entry preview with session/term/class/subject scope, assessment-driven score grid, Missing/Scored/Absent/Exempt states, component maximum validation and scope-keyed in-memory drafts (not persisted; no submission or approval).
 - [x] Build an isolated D1 score-write service with server-loaded membership, role permission, teacher assignment, enrolment/component validation, editable-stage enforcement and atomic score + audit writes (not connected to Worker routes until auth is integrated).\n- [ ] Wire score writes to authenticated Worker routes after Better Auth/session validation and backup restore gates pass.
 - [ ] Add spreadsheet template, validation preview and transactional import.
-- [x] Build a dependency-free deterministic calculation engine with editable illustrative grade bands, explicit absent/exempt treatment, completeness guards and unit/boundary tests (preview only).\n- [ ] Validate calculations against pilot-school-approved golden examples and implement the authoritative server-side calculation service.
+- [x] Build a dependency-free deterministic calculation engine with editable illustrative grade bands, explicit absent/exempt treatment, completeness guards and unit/boundary tests (preview only).
+- [ ] Validate calculations against pilot-school-approved golden examples and implement the authoritative server-side calculation service.
 - [ ] Implement teacher submission workflow and reviewer queue.
 **Exit:** calculations match pilot-approved golden test cases.
 
