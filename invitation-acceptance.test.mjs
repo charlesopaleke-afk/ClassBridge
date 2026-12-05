@@ -59,14 +59,15 @@ test('accepts a valid invitation using only verified session identity and guarde
     ok: true, status: 200,
     membershipId: 'teacher-membership', schoolId: 'school-a'
   });
-  assert.equal(db.batchStatements.length, 6);
-  assert.match(db.batchStatements[0].sql, /status = 'pending'/);
-  assert.match(db.batchStatements[1].sql, /INSERT INTO auth_identity_links/);
-  assert.match(db.batchStatements[2].sql, /status = 'active'/);
+  assert.equal(db.batchStatements.length, 7);
+  assert.match(db.batchStatements[0].sql, /INSERT INTO invitation_acceptance_claims/);
+  assert.match(db.batchStatements[1].sql, /status = 'pending'/);
+  assert.match(db.batchStatements[2].sql, /INSERT INTO auth_identity_links/);
+  assert.match(db.batchStatements[3].sql, /status = 'active'/);
   assert.match(db.batchStatements[3].sql, /membership\.invitation_accepted/);
-  assert.match(db.batchStatements[4].sql, /CASE WHEN EXISTS/);
-  assert.match(db.batchStatements[4].sql, /invitation_acceptance_checks/);
-  assert.match(db.batchStatements[5].sql, /DELETE FROM invitation_acceptance_checks/);
+  assert.match(db.batchStatements[5].sql, /CASE WHEN EXISTS/);
+  assert.match(db.batchStatements[5].sql, /invitation_acceptance_checks/);
+  assert.match(db.batchStatements[6].sql, /DELETE FROM invitation_acceptance_checks/);
   assert.ok(db.batchStatements.every(statement => !statement.args.includes('A'.repeat(43))));
   assert.ok(db.batchStatements[0].args.includes('c'.repeat(64)));
 });
