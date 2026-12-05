@@ -54,3 +54,12 @@ test('a version from another school or version number cannot authorize publicati
   assert.throws(() => db.prepare("UPDATE result_sheets SET status = 'published' WHERE id = 'sheet-1'").run(), /requires a matching immutable publication version/);
   db.close();
 });
+
+test('a result sheet cannot be inserted directly in published state', () => {
+  const db = makeDb();
+  assert.throws(
+    () => db.prepare("INSERT INTO result_sheets VALUES ('sheet-2', 'school-1', 'published', 1)").run(),
+    /must pass through approval and versioned publication/
+  );
+  db.close();
+});
