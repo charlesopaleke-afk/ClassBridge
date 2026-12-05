@@ -102,6 +102,8 @@ Do not release if any privileged credential appears in the client bundle. Revoke
 
 ## Backup status
 
-The R2 bucket exists and is bound to the Worker, but scheduled backup generation, encryption, retention, verification and restore automation are not implemented. Do not claim that data is backed up until an actual archive has been created and a restore test has passed.
+The R2 bucket exists and is bound to the Worker. A read-only listing on 2026-12-05 found no objects in `classbridge-backups`. A Cloudflare D1 export job completed on that date, but its temporary signed download was not retrieved into the project environment or retained in the dedicated R2 bucket. This is not a recoverable backup. Encryption, durable upload, retention, verification and restore automation remain unimplemented.
+
+Follow [BACKUP_RUNBOOK.md](BACKUP_RUNBOOK.md) to create, verify, retain and restore an encrypted archive. Do not apply migration 0004 until a durable backup has passed an isolated restore test.
 
 Google Drive integration is deferred.
