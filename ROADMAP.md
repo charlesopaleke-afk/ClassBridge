@@ -38,6 +38,7 @@ This roadmap is outcome-based. Set dates after confirming the pilot school, data
 - [ ] Select transactional email provider and verify sending domain before live verification/reset emails.
 - [x] Add dependency-free server-side authorization primitives: resolve active school membership from authenticated profile + selected school, then enforce role permissions; deny unknown roles and inactive/cross-school memberships.
 - [x] Add regression tests for tenant isolation and role separation (teacher entry/submission, principal review/approval, school-admin publication, parent/student restrictions).
+- [x] Add a dependency-free authenticated school-context adapter that validates the Better Auth session first, loads the exact active school membership from D1, rejects suspended schools and fails closed; unit tests cover missing sessions, cross-school membership and D1/auth failures. The adapter is not yet wired to Worker routes.
 - [ ] Integrate authorization primitives with the authenticated Worker request context after Better Auth packaging and session validation are complete.
 - [ ] Add resource-level parent-child and teacher-assignment scope checks; role permission alone is not sufficient to read a student or class record.
 - Implement authentication, profiles, school and membership model.
