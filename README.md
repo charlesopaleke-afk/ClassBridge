@@ -32,8 +32,15 @@ ClassBridge is a responsive, role-based school portal connecting administrators,
 ## MVP modules
 Authentication and role-based access; school/academic setup; student and staff profiles; class/arm/subject management; teacher assignments; configurable assessment and grading; manual and spreadsheet score entry; result calculation and approval; PDF report cards; parent and student portals; announcements and notifications; historical records; audit logs. Attendance-ready data structures are planned.
 
-## Proposed technology
-TypeScript + React/Next.js responsive PWA, Tailwind CSS, PostgreSQL, managed authentication/storage (Supabase is the initial candidate), and Cloudflare for delivery/deployment where appropriate. Validate costs, backups, access control and operational requirements before committing to production architecture.
+## Implemented infrastructure foundation
+- **API:** Cloudflare Worker `classbridge-api`.
+- **Pilot database:** dedicated Cloudflare D1 database `classbridge-db` (SQLite).
+- **Private backup storage:** dedicated Cloudflare R2 bucket `classbridge-backups`.
+- **Frontend:** React + TypeScript responsive PWA is the next build stage.
+- **Authentication:** provider selection and implementation remain pending; no login is active yet.
+- **Google Drive:** deferred. R2 is the planned first backup destination; automated backups are not yet implemented.
+
+D1 is the initial pilot database, not an unconditional forever choice. Review its single-writer/concurrency and per-database storage limits against pilot usage; preserve portability so a move to managed PostgreSQL remains possible.
 
 ## Non-negotiable integrity rules
 - No score below zero or above its configured maximum.
@@ -50,6 +57,9 @@ TypeScript + React/Next.js responsive PWA, Tailwind CSS, PostgreSQL, managed aut
 - [Feature catalogue](FEATURES.md)
 - [Delivery roadmap](ROADMAP.md)
 - [Security and privacy baseline](SECURITY.md)
+- [Initial D1 migration](0001_initial.sql)
+- [Worker entry point](worker.js)
+- [Wrangler configuration](wrangler.toml)
 
 ## Definition of pilot success
 A pilot school can configure its academic structure, register learners, assign teachers, enter and validate marks, review and publish results, and give parents/students accurate downloadable report cards—with no unauthorized access or unexplained score changes.
