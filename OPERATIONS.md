@@ -8,7 +8,7 @@
 - Source entry point: `worker.js`
 - Cloudflare configuration: `wrangler.toml`
 
-The health endpoint reports database connectivity and the applied schema version. Authentication and automated backups are not implemented yet.
+The health endpoint reports database connectivity and the applied schema version. API responses include no-store caching, MIME-sniffing and framing protections, a restrictive API content security policy, referrer policy and permissions policy. Authentication and automated backups are not implemented yet.
 
 ## Secret management — mandatory
 
@@ -68,6 +68,7 @@ Run the repository's security checks before deployment:
 npm ci
 npm run security:test
 npm run security:scan
+npm run test:all
 ```
 
 After the frontend build exists, scan its generated output and source maps explicitly (the directory must exist or the scanner fails closed):
