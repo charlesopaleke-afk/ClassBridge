@@ -275,7 +275,7 @@ async function restoreBackup(manifestKey, targetName, targetId) {
     }
 
     const restoreConfigPath = join(temp, "wrangler.toml");
-    const restoreConfig = "name = \"classbridge-restore-verification\"\ncompatibility_date = \"2026-12-05\"\n[[d1_databases]]\nbinding = \"DB\"\ndatabase_name = \"${targetName}\"\ndatabase_id = \"${targetId}\"\n";
+    const restoreConfig = "name = \"classbridge-restore-verification\"\ncompatibility_date = \"2026-12-05\"\n[[d1_databases]]\nbinding = \"DB\"\ndatabase_name = \"${targetName}\"\ndatabase_id = \"${targetId}\"\n".replace("${targetName}", targetName).replace("${targetId}", targetId);
     await writeFile(restoreConfigPath, restoreConfig, { mode: 0o600 });
     await runWrangler(cfg, [
       "d1", "execute", targetName, "--remote", "--file=" + sqlPath, "--yes"
