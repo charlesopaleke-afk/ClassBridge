@@ -44,7 +44,7 @@ The acceptance batch follows this order:
 3. Insert the auth-user-to-profile identity link only when the claim and accepted invitation match.
 4. Activate the existing invited membership without changing its role.
 5. Append the acceptance audit event only for the claim owner.
-6. Insert the CHECK-backed sentinel only if the claim, accepted invitation, active school/membership, identity link and audit event all exist.
+6. Insert the CHECK-backed sentinel only if the claim, accepted invitation, active school/membership, identity link and this request's exact audit row (ID and actor membership) all exist.
 7. Delete the temporary sentinel within the same batch.
 
 The unique claim closes a race that the original final-state-only sentinel did not close: a losing request could otherwise observe the winner's accepted state and write a duplicate audit event even though its own conditional writes changed zero rows.
