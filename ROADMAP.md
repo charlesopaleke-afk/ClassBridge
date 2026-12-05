@@ -23,7 +23,8 @@ This roadmap is outcome-based. Set dates after confirming the pilot school, data
 - [x] Add a minimal root package manifest and lockfile for dependency-free security checks.
 - [x] Add a dependency-free secret scanner with self-tests and fail-closed explicit scan targets.
 - [x] Add Node built-in Worker route/security smoke tests for health, method rejection, unknown routes, error redaction and bodyless `HEAD` responses.
-- [ ] Add a package-managed Wrangler build/deploy pipeline with pinned Worker dependencies; current Worker has no Wrangler package and must not import Better Auth until bundling is verified.
+- [x] Identify Wrangler 4.171.0 as the stable npm release observed on 2026-12-05; registry installation and lockfile generation remain blocked by npm DNS resolution (`EAI_AGAIN`).
+- [ ] Add a package-managed Wrangler build/deploy pipeline with a verified lockfile; current Worker has no Wrangler package and must not import Better Auth until bundling is verified.
 - [ ] Implement and run Better Auth + Worker + D1 compatibility spike, including batch rollback, timeout/retry and failure behavior.
 - [ ] Select transactional email provider and verify sending domain before live verification/reset emails.
 - Implement authentication, profiles, school and membership model.
