@@ -1,6 +1,6 @@
 # ClassBridge — Better Auth Compatibility Spike
 
-Status: design and test plan only. No authentication code is enabled in the deployed Worker.
+Status: compatibility design reviewed; executable integration remains blocked on adding a package-managed Worker build and lockfile. No authentication code is enabled in the deployed Worker.
 
 Initial dependency baseline: Better Auth **1.7.29** (latest stable observed on 2026-12-05). Pin the exact version in the package manifest and lockfile for the spike; do not use the 1.8 beta channel for this first compatibility test. Re-check release notes and security advisories before installing.
 
@@ -12,10 +12,16 @@ The Worker must obtain the D1 binding from the incoming request's `env` and cons
 
 Reference: https://better-auth.com/docs/concepts/database
 Reference: https://better-auth.com/blog/1-5
+Reference: https://better-auth.com/docs/installation
+Reference: https://developers.cloudflare.com/d1/worker-api/d1-database/
+Reference: https://developers.cloudflare.com/d1/best-practices/retry-queries/
+Reference: https://developers.cloudflare.com/workers/runtime-apis/nodejs/
 
-## D1 transaction limitation
+## D1 transaction and retry behavior
 
-Cloudflare D1 does not expose interactive transactions. Better Auth's D1 dialect uses D1 batch operations where supported; this must not be treated as proof that every multi-step account lifecycle operation has the atomicity or failure semantics of a traditional interactive transaction.
+Cloudflare D1 does not expose interactive `BEGIN`/`COMMIT` transactions through the Worker binding. It does provide `DB.batch([...])`, which executes the supplied statements in order inside one SQLite transaction and rolls the batch back if a statement fails. Better Auth's native D1 dialect uses D1 batch operations where supported. Do not describe D1 as lacking transactions altogether: the limitation is the absence of interactive, application-controlled transaction scopes and branching between statements inside one transaction.
+
+D1 also documents that a write can commit even when the caller times out or loses the response. Any retry-sensitive account operation must therefore be tested for duplicate or partially observed outcomes, not only explicit SQL failures. Determine whether Better Auth's own operations are safely idempotent under these conditions; do not add ad-hoc retry loops around authentication writes.
 
 The spike must explicitly test partial-failure and retry behavior for:
 - account creation and credential persistence;
@@ -37,14 +43,16 @@ If any security-critical operation can leave a valid credential, session or reus
 
 ## Worker integration checks
 
-1. Pin Better Auth and Wrangler versions in a reproducible package manifest and lockfile.
-2. Build the existing plain JavaScript Worker with the auth package bundled.
-3. Verify the request-scoped D1 binding is used correctly in local Workers runtime.
-4. Route only `/api/auth/*` to Better Auth; retain the existing health and root endpoints.
-5. Verify cookies are Secure, HttpOnly and SameSite-appropriate over HTTPS, with a fixed trusted origin and no permissive wildcard CORS.
-6. Confirm non-auth API routes remain unavailable until authentication and authorization middleware are implemented.
-7. Verify missing secrets fail closed; never add development secrets to Git.
-8. Run all checks against an isolated local D1 database before considering any remote migration or deployment.
+1. Add a root-level `package.json` and committed lockfile; pin Better Auth 1.7.29 and a reviewed Wrangler 4.x version. Do not install `latest` in repeatable builds.
+2. Adopt Wrangler as the package-aware build/deploy path. The current Worker has no package manifest or lockfile and is a plain JavaScript entry point; its existing direct-upload deployment path does not prove npm dependencies are bundled. Do not add a Better Auth import to `worker.js` until this packaging path builds successfully.
+3. Preserve the existing root-level `worker.js` and `wrangler.toml` convention. No `src/`, `lib/`, `functions/` or other source subfolders.
+4. Construct the Better Auth instance inside the Worker request handler using that request's `env.DB` binding and `env.BETTER_AUTH_SECRET`; do not keep a D1-bound auth instance at module scope.
+5. Configure the fixed public base URL/trusted origin, `CF-Connecting-IP` as the trusted client-IP header, and HTTPS-only secure cookies in production.
+6. Route only `/api/auth/*` to `auth.handler(request)`; retain the current health/root routes. Keep auth disabled unless an explicit environment flag and required secrets are present; fail closed if configuration is incomplete.
+7. Keep email delivery disabled in the spike. Use a test-only capture callback locally; never send real verification/reset email or deploy active auth until a transactional email provider and verified sending domain are configured.
+8. Verify cookies are Secure, HttpOnly and SameSite-appropriate over HTTPS, with no permissive wildcard CORS.
+9. Confirm all non-auth application routes remain unavailable until authentication and school-membership authorization middleware are implemented.
+10. Run build and runtime checks against an isolated local D1 database before considering any remote migration or deployment.
 
 ## Required test matrix
 
