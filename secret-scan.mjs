@@ -17,7 +17,7 @@ const RULES = [
   { name: "Google API key", regex: /\bAIza[0-9A-Za-z_-]{35}\b/g },
   { name: "Stripe secret key", regex: /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b/g },
   { name: "Slack access token", regex: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/g },
-  { name: "Private key material", regex: /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/g },
+  { name: "Private key material", regex: new RegExp("-----BEGIN " + "(?:RSA |EC |OPENSSH )?PRIVATE KEY-----", "g") },
   {
     name: "Possible hard-coded credential assignment",
     regex: /\b(?:api[_-]?key|client[_-]?secret|access[_-]?token|auth[_-]?token|password|secret)\b\s*[:=]\s*["'`]([^"'`\s]{16,})["'`]/gi
