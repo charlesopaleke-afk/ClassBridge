@@ -15,9 +15,15 @@ const json = (body, status = 200) =>
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const respond = (body, status = 200) => {
+      const response = json(body, status);
+      return request.method === "HEAD"
+        ? new Response(null, { status: response.status, headers: response.headers })
+        : response;
+    };
 
     if (request.method !== "GET" && request.method !== "HEAD") {
-      return json({ error: "method_not_allowed" }, 405);
+      return respond({ error: "method_not_allowed" }, 405);
     }
 
     if (url.pathname === "/health") {
@@ -26,7 +32,7 @@ export default {
           "SELECT (SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != '_cf_KV') AS table_count, (SELECT version FROM schema_migrations ORDER BY applied_at DESC LIMIT 1) AS schema_version"
         ).first();
 
-        return json({
+        return respond({
           service: "ClassBridge API",
           status: "ok",
           stage: "database-foundation",
@@ -56,6 +62,6 @@ export default {
       });
     }
 
-    return json({ error: "not_found" }, 404);
+    return respond({ error: "not_found" }, 404);
   }
 };
