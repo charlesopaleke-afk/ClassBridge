@@ -41,7 +41,7 @@ Never accept `profile_id`, `membership_id`, `role` or permission arrays from the
 The role matrix is necessary but not sufficient:
 - Teachers may only access assigned class/subject/session records. A class-level assignment with a null arm covers all arms; an arm-specific assignment covers only that arm.
 - Parents may only access students connected through a verified, active parent-student link, and may read published results only.
-- Students may only access their own permitted records.
+- Students may only access their own permitted records. Student self-access remains disabled until an explicit school-scoped profile-to-student identity link is modeled, verified and enforced; a student role membership alone is not enough.
 - Parent/student result access is limited to published versions unless the school explicitly approves another disclosure workflow.
 - A school ID in a URL or request body never overrides the membership check.
 - Support access is not a platform superuser role. Any exceptional support process must be separately authenticated, time-limited, approved, audited and scoped.
