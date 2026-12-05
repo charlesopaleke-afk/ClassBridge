@@ -137,7 +137,7 @@ test('fails closed and relies on D1 batch rollback for uniqueness and guard fail
   assert.deepEqual(result, {
     ok: false, status: 400, error: 'invitation_invalid_or_unavailable'
   });
-  assert.equal(db.batchStatements.length, 6);
+  assert.equal(db.batchStatements.length, 7);
 });
 
 test('does not reveal whether a token matched an invitation', async () => {
