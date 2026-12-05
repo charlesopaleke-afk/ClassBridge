@@ -1,0 +1,69 @@
+# ClassBridge — Delivery Roadmap
+
+This roadmap is outcome-based. Set dates after confirming the pilot school, data volume and operational constraints.
+
+## Phase 0 — Discovery and pilot agreement
+- Select one pilot school and decision-maker.
+- Confirm school levels, class/arm naming and term structure.
+- Obtain actual assessment components, grade boundaries and sample report-card layout.
+- Map current score entry, checking, approval and publication process.
+- Identify roles and parent/student verification process.
+- Agree privacy, consent, retention, support and data migration arrangements.
+**Exit:** school-approved workflow, grading examples and pilot acceptance criteria.
+
+## Phase 1 — Secure foundation
+- Build responsive app shell and environments.
+- Implement authentication, profiles, school and membership model.
+- Implement server/database authorization and tenant boundaries.
+- Add migrations, synthetic seed data, automated tests and audit infrastructure.
+- Configure secrets, backups and restoration process.
+**Exit:** test users can sign in and only access authorized school-scoped data.
+
+## Phase 2 — Academic setup and records
+- School profile, sessions and terms.
+- Levels, classes, arms, subjects and class-subject mappings.
+- Student profiles and session enrolments.
+- Staff profiles and teacher assignments.
+- Parent invitations and verified parent-child links.
+**Exit:** sample school structure and synthetic learners are configured safely.
+
+## Phase 3 — Assessment and result engine
+- Versioned grading schemes and assessment templates.
+- Score grid and draft saving.
+- Missing/absent/exempt handling and server-side validation.
+- Spreadsheet template, validation preview and transactional import.
+- Deterministic calculation service with unit and boundary tests.
+- Result submission workflow.
+**Exit:** calculations match pilot-approved golden test cases.
+
+## Phase 4 — Review, publication and reports
+- Review queue and request-changes workflow.
+- Separate approval and publication permissions.
+- Immutable published snapshots and controlled correction/versioning.
+- PDF report-card generation.
+- Parent and student portals.
+- Complete audit history for lifecycle transitions.
+**Exit:** end-to-end role-based test from teacher entry to parent PDF download passes.
+
+## Phase 5 — Controlled pilot
+- Import pilot data through a reviewed process.
+- Train administrators, teachers and approvers.
+- Run in parallel with existing school process for at least one reporting cycle.
+- Reconcile marks, calculations and report cards.
+- Monitor errors, support requests and performance.
+- Test backup restoration and review privacy/security controls.
+**Exit:** school signs off accuracy, usability, access controls and operational readiness.
+
+## Phase 6 — Multi-school SaaS readiness
+- Independent tenant isolation review and automated tests.
+- School onboarding, configuration and offboarding.
+- Tenant-level export and support tooling with least privilege.
+- Per-school branding and usage monitoring.
+- Subscription/billing design only if commercially required.
+**Exit:** second-school onboarding test and tenant security review pass.
+
+## Later extensions
+Attendance, timetable, fees and payment reconciliation, parent-teacher messaging, SMS/WhatsApp notifications, performance analytics, QR report verification and native mobile apps only where PWA limitations justify them.
+
+## Release gates
+Do not launch the pilot until role/tenant isolation, parent-child access, score boundary/missing-value tests, spreadsheet transaction safety, approval/publication separation, published-result immutability, PDF accuracy, backup restoration and school privacy arrangements are verified.
