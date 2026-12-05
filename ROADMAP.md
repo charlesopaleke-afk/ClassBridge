@@ -33,7 +33,9 @@ This roadmap is outcome-based. Set dates after confirming the pilot school, data
 - Implement authentication, profiles, school and membership model.
 - Implement server/database authorization and tenant boundaries.
 - Add migrations, synthetic seed data, automated tests and audit infrastructure.
-- Configure secrets, backups and restoration process.
+- [x] Document the D1 backup/restore runbook and verify the dedicated R2 bucket is currently empty; an export job completed but no durable archive has been retained.
+- [ ] Implement encrypted D1 export retention in R2 and pass an isolated restore test.
+- [ ] Configure production secrets, backups and restoration process.
 - [ ] Run secret scans against the actual production frontend bundle and source maps after frontend implementation.
 **Exit:** test users can sign in and only access authorized school-scoped data.
 
