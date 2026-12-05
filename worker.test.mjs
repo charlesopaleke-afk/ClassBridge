@@ -84,3 +84,13 @@ test("HEAD on an unknown path is also bodyless", async () => {
   assert.equal(response.status, 404);
   assert.equal(await response.text(), "");
 });
+
+
+test("HEAD on degraded health preserves 503 and security headers without a body", async () => {
+  const get = await worker.fetch(request("/health"), mockEnv({ fail: true }));
+  const head = await worker.fetch(request("/health", "HEAD"), mockEnv({ fail: true }));
+  assert.equal(head.status, 503);
+  assert.equal(head.headers.get("cache-control"), get.headers.get("cache-control"));
+  assert.equal(head.headers.get("content-security-policy"), get.headers.get("content-security-policy"));
+  assert.equal(await head.text(), "");
+});
