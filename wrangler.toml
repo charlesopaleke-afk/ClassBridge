@@ -1,0 +1,21 @@
+name = "classbridge-api"
+main = "worker.js"
+compatibility_date = "2026-12-05"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "classbridge-db"
+database_id = "78ae0166-0939-442b-ae17-987d12c8a5fc"
+
+[[r2_buckets]]
+binding = "BACKUPS"
+bucket_name = "classbridge-backups"
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+persist = true
