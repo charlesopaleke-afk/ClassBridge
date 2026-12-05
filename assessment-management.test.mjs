@@ -1,0 +1,12 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+const [js,css]=await Promise.all([readFile(new URL("./app.js",import.meta.url),"utf8"),readFile(new URL("./app.css",import.meta.url),"utf8")]);
+test("assessment workspace is routed and rendered",()=>{assert.ok(js.includes('if (page === "assessments")'));assert.ok(js.includes("function renderAssessments()"));});
+test("assessment components are scoped by session, term, class and subject",()=>{for(const x of ["session","term","classId","subjectId","assessmentScopeComponents()"])assert.ok(js.includes(x));});
+test("assessment component fields include name, type and maximum score",()=>{for(const x of ["assessmentName","assessmentKind","assessmentMaxScore","Continuous assessment","Examination"])assert.ok(js.includes(x));});
+test("invalid and duplicate component definitions are rejected",()=>{assert.ok(js.includes("Number.isInteger(maxScore)||maxScore<1||maxScore>100"));assert.ok(js.includes("A component with that name already exists in this class, subject, session and term."));});
+test("aggregate component maximum cannot exceed 100 marks",()=>{assert.ok(js.includes("if(total+maxScore>100)"));assert.ok(js.includes("assessmentRemainingMarks"));assert.ok(js.includes("assessmentProgress"));});
+test("components can be removed and scope summaries refresh",()=>{assert.ok(js.includes("data-remove-assessment"));assert.ok(js.includes("assessmentComponents.splice(i,1)"));assert.ok(js.includes("assessmentTotalMarks"));});
+test("preview data is illustrative, in-memory and performs no API writes",()=>{assert.ok(js.includes("illustrative assessment settings"));assert.ok(js.includes("Assessment component added to this demo session only."));assert.ok(!js.includes("fetch("));});
+test("assessment layout is responsive",()=>{for(const x of [".assessment-scope-grid",".assessment-summary",".assessment-table","@media(max-width:700px){.assessment-scope-panel"])assert.ok(css.includes(x));});
