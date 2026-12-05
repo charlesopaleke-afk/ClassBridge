@@ -118,7 +118,7 @@ export async function acceptSchoolInvitation({
       // state is missing, including ownership of this request's unique claim.
       db.prepare(
         "INSERT INTO invitation_acceptance_checks (id, passed, created_at) VALUES (?, CASE WHEN EXISTS (SELECT 1 FROM school_invitations i JOIN school_memberships sm ON sm.id = i.membership_id AND sm.school_id = i.school_id JOIN schools s ON s.id = i.school_id JOIN auth_identity_links ail ON ail.profile_id = sm.profile_id JOIN audit_logs al ON al.id = ? AND al.entity_id = i.id AND al.action = 'membership.invitation_accepted' AND al.actor_membership_id = i.membership_id JOIN invitation_acceptance_claims c ON c.invitation_id = i.id WHERE i.id = ? AND i.status = 'accepted' AND i.accepted_at = ? AND sm.status = 'active' AND s.status = 'active' AND ail.auth_user_id = ? AND c.claim_id = ? AND c.auth_user_id = ?) THEN 1 ELSE 0 END, ?)"
-      ).bind(guardId, invitation.id, acceptedAt, sessionUser.id, auditId, claimId, sessionUser.id, now),
+      ).bind(guardId, auditId, invitation.id, acceptedAt, sessionUser.id, claimId, sessionUser.id, now),
       db.prepare("DELETE FROM invitation_acceptance_checks WHERE id = ?").bind(guardId)
     ]);
   } catch {
