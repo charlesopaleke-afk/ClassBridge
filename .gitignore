@@ -41,3 +41,10 @@ Thumbs.db
 *.swo
 playwright-report/
 test-results/
+
+# ClassBridge backup artifacts (never commit database exports or encrypted archives)
+classbridge-db*.sql
+classbridge-db*.sql.enc
+classbridge-db*.manifest.json
+*.backup.sql
+*.backup.sql.enc
