@@ -34,6 +34,7 @@ This roadmap is outcome-based. Set dates after confirming the pilot school, data
 
 ## Phase 3 — Assessment and result engine
 - [x] Create D1 tables for grading schemes, grade bands, assessment templates/components, result sheets, scores, summaries, immutable publication versions and append-only result events.
+- [x] Add database guards for class/session/template scope, score maximums, student enrolment, result status transitions, append-only events and immutable published snapshots.
 - Versioned grading schemes and assessment templates.
 - Score grid and draft saving.
 - Missing/absent/exempt handling and server-side validation.
