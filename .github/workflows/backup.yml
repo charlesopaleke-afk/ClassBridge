@@ -1,0 +1,40 @@
+name: ClassBridge encrypted D1 backup
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: classbridge-d1-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Export, encrypt and verify D1 backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_ACCOUNT_ID: 75ace7fc5e909a13b22abc2fa3fbe69d
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLASSBRIDGE_CLOUDFLARE_API_TOKEN }}
+      CLASSBRIDGE_BACKUP_KEY: ${{ secrets.CLASSBRIDGE_BACKUP_KEY }}
+      WRANGLER_BIN: wrangler
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate required secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLASSBRIDGE_BACKUP_KEY"
+
+      - name: Create encrypted backup with pinned Wrangler
+        run: npm exec --yes --package=wrangler@4.171.0 -- node backup.mjs create
