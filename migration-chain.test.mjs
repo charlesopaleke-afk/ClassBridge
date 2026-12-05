@@ -10,7 +10,8 @@ const migrationFiles = [
   '0004_publication_version_guard.sql',
   '0005_score_edit_stage_guard.sql',
   '0006_auth_identity_links.sql',
-  '0007_school_invitations.sql'
+  '0007_school_invitations.sql',
+  '0008_invitation_acceptance_guard.sql'
 ];
 
 function applyMigrations() {
@@ -33,7 +34,8 @@ test('the complete migration chain applies cleanly in order', () => {
     '0004_publication_version_guard',
     '0005_score_edit_stage_guard',
     '0006_auth_identity_links',
-    '0007_school_invitations'
+    '0007_school_invitations',
+    '0008_invitation_acceptance_guard'
   ]);
   assert.equal(db.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);
   assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
@@ -45,7 +47,7 @@ test('the complete schema contains the expected academic, audit and identity tab
   const db = applyMigrations();
   const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(row => row.name));
   for (const name of [
-    'schools', 'profiles', 'auth_identity_links', 'school_invitations', 'school_memberships',
+    'schools', 'profiles', 'auth_identity_links', 'school_invitations', 'invitation_acceptance_checks', 'school_memberships',
     'academic_sessions', 'academic_terms', 'school_levels', 'classes',
     'class_arms', 'subjects', 'students', 'student_enrolments', 'staff',
     'teacher_assignments', 'parent_student_links', 'audit_logs',
@@ -131,5 +133,18 @@ test('invitation schema rejects a membership that is not invited or belongs to a
       (id,school_id,membership_id,invited_email,token_hash,created_by_membership_id,created_at,expires_at)
       VALUES ('i','s','m','teacher@example.com',printf('%064d',1),'m','2026-12-01','2026-12-03');
   `), /invited membership in an active school/);
+  db.close();
+});
+
+test('invitation acceptance rollback sentinel rejects incomplete atomic outcomes', () => {
+  const db = applyMigrations();
+  assert.throws(() => db.prepare(
+    'INSERT INTO invitation_acceptance_checks (id, passed, created_at) VALUES (?, ?, ?)'
+  ).run('failed-guard', 0, 'now'), /CHECK constraint failed/);
+  db.prepare(
+    'INSERT INTO invitation_acceptance_checks (id, passed, created_at) VALUES (?, ?, ?)'
+  ).run('passed-guard', 1, 'now');
+  db.prepare('DELETE FROM invitation_acceptance_checks WHERE id = ?').run('passed-guard');
+  assert.equal(db.prepare('SELECT count(*) AS n FROM invitation_acceptance_checks').get().n, 0);
   db.close();
 });
