@@ -90,7 +90,7 @@ if (process.argv.includes("--self-test")) {
   for (const target of (targets.length ? targets : [ROOT])) {
     const absolute = path.resolve(ROOT, target);
     if (!fs.existsSync(absolute)) {
-      process.stderr.write(`Security scan target does not exist: ${target}\\n`);
+      process.stderr.write(`Security scan target does not exist: ${target}\n`);
       missingTarget = true;
       continue;
     }
