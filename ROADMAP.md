@@ -53,7 +53,8 @@ This roadmap is outcome-based. Set dates after confirming the pilot school, data
 - [x] Build a synthetic frontend preview for levels, classes, arms, subjects and session-scoped class-subject mappings (not persisted).
 - [x] Build a synthetic student register preview with search, filters and registration validation (not persisted).
 - [x] Build a synthetic staff directory preview with teaching/non-teaching roles, profile fields, search/filters, and class/subject assignment controls (not persisted).
-- [x] Build a synthetic daily attendance register preview with class/date selection, Present/Absent/Late/Excused statuses, completeness validation, summary counts and duplicate-safe per-learner/date upserts (not persisted).\n- [x] Build a synthetic Assessment Management preview with session/term/class/subject scoping, configurable component types and maximum scores, duplicate-name validation, 100-mark aggregate guard and responsive summary (not persisted; grading policy remains school-approved configuration).
+- [x] Build a synthetic daily attendance register preview with class/date selection, Present/Absent/Late/Excused statuses, completeness validation, summary counts and duplicate-safe per-learner/date upserts (not persisted).
+- [x] Build a synthetic Assessment Management preview with session/term/class/subject scoping, configurable component types and maximum scores, duplicate-name validation, 100-mark aggregate guard and responsive summary (not persisted; grading policy remains school-approved configuration).
 - [ ] Implement authenticated D1-backed class, subject and assignment endpoints.
 - [ ] Implement authenticated D1-backed student profiles and session enrolments.
 - [ ] Implement authenticated D1-backed staff profiles and teacher assignments.
@@ -62,16 +63,16 @@ This roadmap is outcome-based. Set dates after confirming the pilot school, data
 **Exit:** sample school structure and synthetic learners are configured safely.
 
 ## Phase 3 — Assessment and result engine
-- [x] Create D1 tables for grading schemes, grade bands, assessment templates/components, result sheets, scores, summaries, immutable publication versions and append-only result events.\n- [ ] Obtain pilot-school-approved grading bands, pass marks, component weights and calculation examples; the current UI preview uses illustrative components only.
+- [x] Create D1 tables for grading schemes, grade bands, assessment templates/components, result sheets, scores, summaries, immutable publication versions and append-only result events.
+- [ ] Obtain pilot-school-approved grading bands, pass marks, component weights and calculation examples; the current UI preview uses illustrative components only.
 - [x] Add database guards for class/session/template scope, score maximums, student enrolment, result status transitions, append-only events and immutable published snapshots.
 - [x] Require a matching immutable publication version before a result sheet can enter the published state (migration 0004; local SQLite tests pass).
 - [x] Lock score writes after submission and approval; score insert/update/delete are allowed only in draft, changes_requested or reopened states (migration 0005; regression tests added).
-- Versioned grading schemes and assessment templates.
-- Score grid and draft saving.
-- Missing/absent/exempt handling and server-side validation.
-- Spreadsheet template, validation preview and transactional import.
-- Deterministic calculation service with unit and boundary tests.
-- Result submission workflow.
+- [x] Build a synthetic Results & Score Entry preview with session/term/class/subject scope, assessment-driven score grid, Missing/Scored/Absent/Exempt states, component maximum validation and scope-keyed in-memory drafts (not persisted; no submission or approval).
+- [ ] Implement authenticated D1-backed result sheets and score endpoints with server-side validation and audit events.
+- [ ] Add spreadsheet template, validation preview and transactional import.
+- [ ] Build deterministic calculation service with school-approved golden examples and unit/boundary tests.
+- [ ] Implement teacher submission workflow and reviewer queue.
 **Exit:** calculations match pilot-approved golden test cases.
 
 ## Phase 4 — Review, publication and reports
@@ -108,4 +109,4 @@ Do not launch the pilot until role/tenant isolation, parent-child access, score 
 
 
 ## Frontend implementation notes
-The current vanilla JavaScript shell is an interim preview, not the final React + TypeScript application. Student, academic-structure, staff, attendance and assessment workflows use synthetic in-memory records only. Do not treat the preview as production data entry. React + TypeScript migration, authenticated API integration, school-scoped authorization, persistence and browser-level QA remain open.
+The current vanilla JavaScript shell is an interim preview, not the final React + TypeScript application. Student, academic-structure, staff, attendance, assessment and results workflows use synthetic in-memory records only. Do not treat the preview as production data entry. React + TypeScript migration, authenticated API integration, school-scoped authorization, persistence and browser-level QA remain open.
