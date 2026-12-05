@@ -14,10 +14,12 @@ References:
 - https://better-auth.com/docs/concepts/database
 - https://better-auth.com/docs/concepts/email
 - https://better-auth.com/blog/1-5
+- https://developers.cloudflare.com/d1/worker-api/d1-database/
+- https://developers.cloudflare.com/d1/best-practices/retry-queries/
 
 ## Important D1 caveat
 
-Cloudflare D1 does not support interactive transactions. Better Auth documents using D1's batch API for atomicity, but also warns that password-reset/session-revocation behavior has weaker failure guarantees when the database adapter cannot provide transactions. The implementation spike must test password reset, session revocation, concurrent requests and failure handling. Do not claim stronger atomicity than D1 provides.
+Cloudflare D1 does not expose interactive transaction scopes, but its `batch()` API does execute a sequence of statements in one SQLite transaction and rolls the batch back if a statement fails. Better Auth's native D1 dialect uses D1 batch operations where supported. Separately, D1 documents that a write may commit even if the caller times out or loses the response. The implementation spike must test password reset, session revocation, concurrent requests, timeout/retry behavior and failure handling. Do not assume every multi-step operation is one atomic batch, and do not add blind retries to authentication writes.
 
 If the spike cannot meet the required security and recovery behavior, evaluate a dedicated managed identity provider before implementing account flows.
 
