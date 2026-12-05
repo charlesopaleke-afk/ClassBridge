@@ -1,0 +1,57 @@
+# ClassBridge — Deployment and Database Operations
+
+## Deployed API
+
+- Worker: `classbridge-api`
+- Base URL: https://classbridge-api.charlesopaleke.workers.dev
+- Health endpoint: https://classbridge-api.charlesopaleke.workers.dev/health
+- Source entry point: `worker.js`
+- Cloudflare configuration: `wrangler.toml`
+
+The health endpoint reports database connectivity and the applied schema version. Authentication and automated backups are not implemented yet.
+
+## D1 resources
+
+- Database: `classbridge-db`
+- Database ID: `78ae0166-0939-442b-ae17-987d12c8a5fc`
+- Worker binding: `DB`
+- R2 bucket: `classbridge-backups`
+- Worker binding: `BACKUPS`
+
+These are dedicated ClassBridge resources. Do not use or modify SurveyDraft or Ballot 360 resources.
+
+## Migration convention
+
+Keep SQL migration files at the repository root:
+
+- `0001_initial.sql`
+- `0002_assessments_and_results.sql`
+- `0003_...`
+
+Each migration must be reviewed, committed to GitHub before application, and record its version in `schema_migrations`. Never silently edit a migration already applied to a shared database; add a new migration instead.
+
+The initial migration `0001_initial.sql` was applied to `classbridge-db` on 2026-12-05. Its version is recorded in `schema_migrations`. Do not rerun it against this database.
+
+For a fresh database, review the SQL and execute the migration with Wrangler from the repository root:
+
+```sh
+npx wrangler d1 execute classbridge-db --remote --file=0001_initial.sql
+```
+
+For later migrations, first verify the target database and take/confirm a recoverable backup, then execute the new root-level SQL file against the intended environment. Record the migration version in the same migration script.
+
+## Deploy Worker
+
+After reviewing the source and configuration:
+
+```sh
+npx wrangler deploy
+```
+
+The Worker must retain the `DB` and `BACKUPS` bindings defined in `wrangler.toml`. Never put secrets in this file; use Worker secrets for credentials.
+
+## Backup status
+
+The R2 bucket exists and is bound to the Worker, but scheduled backup generation, encryption, retention, verification and restore automation are not implemented. Do not claim that data is backed up until an actual archive has been created and a restore test has passed.
+
+Google Drive integration is deferred.
