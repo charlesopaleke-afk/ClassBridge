@@ -464,7 +464,67 @@ function renderAttendance() {
   });
 }
 
-function showPage(page) {
+
+const assessmentComponents=[
+{id:"ac1",name:"First CA",kind:"Continuous assessment",maxScore:20,session:"2026/2027",term:"First term",classId:"c5",subjectId:"sub1"},
+{id:"ac2",name:"Second CA",kind:"Continuous assessment",maxScore:20,session:"2026/2027",term:"First term",classId:"c5",subjectId:"sub1"},
+{id:"ac3",name:"Examination",kind:"Examination",maxScore:60,session:"2026/2027",term:"First term",classId:"c5",subjectId:"sub1"},
+{id:"ac4",name:"Class test",kind:"Test",maxScore:20,session:"2026/2027",term:"First term",classId:"c5",subjectId:"sub2"},
+{id:"ac5",name:"Examination",kind:"Examination",maxScore:80,session:"2026/2027",term:"First term",classId:"c5",subjectId:"sub2"}];
+let assessmentScope={session:"2026/2027",term:"First term",classId:"c5",subjectId:"sub1"};
+function assessmentScopeComponents(){return assessmentComponents.filter(c=>c.session===assessmentScope.session&&c.term===assessmentScope.term&&c.classId===assessmentScope.classId&&c.subjectId===assessmentScope.subjectId);}
+function renderAssessmentRows(){
+ const scoped=assessmentScopeComponents(),total=scoped.reduce((n,c)=>n+c.maxScore,0);
+ const cls=demoClasses.find(c=>c.id===assessmentScope.classId),sub=demoSubjects.find(s=>s.id===assessmentScope.subjectId);
+ document.getElementById("assessmentRows").innerHTML=scoped.map(c=>`<tr><td><strong>${escapeHTML(c.name)}</strong><small>${escapeHTML(c.kind)}</small></td><td><strong>${c.maxScore}</strong><small>marks</small></td><td><span class="status-pill status-active">Configured</span></td><td><button type="button" class="row-action" data-remove-assessment="${escapeHTML(c.id)}">Remove</button></td></tr>`).join("")||'<tr><td colspan="4">No components configured for this scope yet.</td></tr>';
+ document.getElementById("assessmentComponentCount").textContent=scoped.length;
+ document.getElementById("assessmentTotalMarks").textContent=total;
+ document.getElementById("assessmentRemainingMarks").textContent=Math.max(0,100-total);
+ document.getElementById("assessmentScopeLabel").textContent=[assessmentScope.session,assessmentScope.term,cls?cls.name+" "+cls.arm:"",sub?.name||""].join(" · ");
+ const meter=document.getElementById("assessmentProgress");meter.style.width=Math.min(100,total)+"%";meter.setAttribute("aria-valuenow",String(Math.min(100,total)));
+ document.getElementById("assessmentTotalState").textContent=total===100?"Maximum total reached":"Marks available to allocate";
+}
+function renderAssessments(){
+ const classes=demoClasses.filter(c=>demoAssignments.some(a=>a.classId===c.id&&a.session===assessmentScope.session));
+ if(!classes.some(c=>c.id===assessmentScope.classId))assessmentScope.classId=classes[0]?.id||"";
+ const subjects=demoSubjects.filter(s=>demoAssignments.some(a=>a.classId===assessmentScope.classId&&a.subjectId===s.id&&a.session===assessmentScope.session));
+ if(!subjects.some(s=>s.id===assessmentScope.subjectId))assessmentScope.subjectId=subjects[0]?.id||"";
+ pageContent.innerHTML=`
+ <div class="page-heading"><div><p class="eyebrow">GREENFIELD SCHOOL · DEMO WORKSPACE</p><h1>Assessment Management</h1><p class="subheading">Configure tests, continuous assessments and examinations before score entry.</p></div><button class="primary-button" id="addAssessmentButton">＋ <span>Add component</span></button></div>
+ <div class="notice"><span class="notice-symbol">i</span><span><strong>Demo workspace</strong> — illustrative assessment settings only. Changes stay in this browser session; nothing is saved to ClassBridge D1 or a live school account. Confirm the actual structure with the school.</span></div>
+ <section class="panel assessment-scope-panel"><div class="assessment-scope-title"><div><h2>Assessment scope</h2><p>Each setup belongs to one session, term, class and subject.</p></div><span class="updated-label"><span></span> Preview data</span></div><div class="assessment-scope-grid">
+ <label class="form-field"><span>Academic session</span><select id="assessmentSession"><option>2026/2027</option><option>2025/2026</option><option>2024/2025</option></select></label>
+ <label class="form-field"><span>Term</span><select id="assessmentTerm"><option>First term</option><option>Second term</option><option>Third term</option></select></label>
+ <label class="form-field"><span>Class / arm</span><select id="assessmentClass">${classes.map(c=>`<option value="${c.id}">${escapeHTML(c.name)} ${escapeHTML(c.arm)}</option>`).join("")}</select></label>
+ <label class="form-field"><span>Subject</span><select id="assessmentSubject">${subjects.map(s=>`<option value="${s.id}">${escapeHTML(s.name)}</option>`).join("")}</select></label></div></section>
+ <div class="student-summary-grid assessment-summary"><article class="student-summary-card"><span>Components</span><strong id="assessmentComponentCount">0</strong><small>In this scope</small></article><article class="student-summary-card"><span>Total possible marks</span><strong><span id="assessmentTotalMarks">0</span><small> / 100</small></strong><small>Configured maximum</small></article><article class="student-summary-card"><span>Marks unallocated</span><strong id="assessmentRemainingMarks">100</strong><small>Available within 100</small></article></div>
+ <section class="panel assessment-panel"><div class="assessment-panel-heading"><div><h2>Assessment components</h2><p id="assessmentScopeLabel"></p></div><span class="assessment-total-note" id="assessmentTotalState">Marks available to allocate</span></div><div class="assessment-meter"><span id="assessmentProgress" role="progressbar" aria-label="Configured marks out of 100" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></span></div><div class="table-scroll"><table class="student-table assessment-table"><thead><tr><th>Component</th><th>Maximum score</th><th>Status</th><th></th></tr></thead><tbody id="assessmentRows"></tbody></table></div><div class="assessment-guidance"><strong>Before score entry</strong><p>Confirm grade boundaries, pass marks, remarks and calculation policies with the school. This preview only configures component maximum marks.</p></div></section>
+ <footer class="page-footer"><span>© 2026 ClassBridge</span><span>Built for better school administration <b>•</b> Nigeria</span></footer>
+ <dialog class="student-dialog" id="assessmentDialog"><form class="student-form" id="assessmentForm"><div class="dialog-heading"><div><p class="eyebrow">ASSESSMENT SETUP</p><h2>Add assessment component</h2><p>Configure a component for the selected class and subject.</p></div><button type="button" class="dialog-close" id="closeAssessmentDialog">×</button></div>
+ <div class="form-grid"><label class="form-field"><span>Component name <b>*</b></span><input id="assessmentName" required maxlength="60" placeholder="e.g. First continuous assessment"></label><label class="form-field"><span>Component type <b>*</b></span><select id="assessmentKind"><option>Continuous assessment</option><option>Test</option><option>Project</option><option>Practical</option><option>Examination</option><option>Other</option></select></label><label class="form-field"><span>Maximum score <b>*</b></span><input id="assessmentMaxScore" type="number" min="1" max="100" step="1" required placeholder="e.g. 20"></label></div>
+ <p class="form-note">The combined maximum for this scope cannot exceed 100 marks. This is an illustrative preview rule; confirm the school's approved total.</p><p class="form-error" id="assessmentFormError" role="alert" hidden></p><div class="dialog-actions"><button type="button" class="secondary-button" id="cancelAssessmentDialog">Cancel</button><button type="submit" class="primary-button">Add component</button></div></form></dialog>`;
+ ["assessmentSession","assessmentTerm","assessmentClass","assessmentSubject"].forEach(id=>document.getElementById(id).value=assessmentScope[id==="assessmentSession"?"session":id==="assessmentTerm"?"term":id==="assessmentClass"?"classId":"subjectId"]);
+ renderAssessmentRows();
+ const refresh=()=>{
+  assessmentScope={session:document.getElementById("assessmentSession").value,term:document.getElementById("assessmentTerm").value,classId:document.getElementById("assessmentClass").value,subjectId:""};
+  const choices=demoSubjects.filter(s=>demoAssignments.some(a=>a.classId===assessmentScope.classId&&a.subjectId===s.id&&a.session===assessmentScope.session));
+  const select=document.getElementById("assessmentSubject");select.innerHTML=choices.map(s=>`<option value="${s.id}">${escapeHTML(s.name)}</option>`).join("");assessmentScope.subjectId=choices[0]?.id||"";renderAssessmentRows();
+ };
+ ["assessmentSession","assessmentTerm","assessmentClass"].forEach(id=>document.getElementById(id).addEventListener("change",refresh));
+ document.getElementById("assessmentSubject").addEventListener("change",e=>{assessmentScope.subjectId=e.target.value;renderAssessmentRows();});
+ const dialog=document.getElementById("assessmentDialog");
+ document.getElementById("addAssessmentButton").addEventListener("click",()=>{document.getElementById("assessmentForm").reset();document.getElementById("assessmentFormError").hidden=true;dialog.showModal();});
+ document.getElementById("closeAssessmentDialog").addEventListener("click",()=>dialog.close());document.getElementById("cancelAssessmentDialog").addEventListener("click",()=>dialog.close());
+ document.getElementById("assessmentRows").addEventListener("click",e=>{const b=e.target.closest("[data-remove-assessment]");if(!b)return;const i=assessmentComponents.findIndex(c=>c.id===b.dataset.removeAssessment);if(i>=0){assessmentComponents.splice(i,1);renderAssessmentRows();notify("Component removed from this demo session.");}});
+ document.getElementById("assessmentForm").addEventListener("submit",e=>{
+  e.preventDefault();const name=document.getElementById("assessmentName").value.trim(),kind=document.getElementById("assessmentKind").value,maxScore=Number(document.getElementById("assessmentMaxScore").value),error=document.getElementById("assessmentFormError"),scoped=assessmentScopeComponents();
+  if(!name||!Number.isInteger(maxScore)||maxScore<1||maxScore>100){error.textContent="Enter a name and a whole-number maximum score from 1 to 100.";error.hidden=false;return;}
+  if(scoped.some(c=>c.name.toLowerCase()===name.toLowerCase())){error.textContent="A component with that name already exists in this class, subject, session and term.";error.hidden=false;return;}
+  const total=scoped.reduce((sum,c)=>sum+c.maxScore,0);if(total+maxScore>100){error.textContent=`This component would take the total to ${total+maxScore}. The maximum is 100 marks.`;error.hidden=false;return;}
+  assessmentComponents.push({id:`ac-demo-${assessmentComponents.length+1}`,name,kind,maxScore,...assessmentScope});dialog.close();renderAssessmentRows();notify("Assessment component added to this demo session only.");
+ });
+}
+\nfunction showPage(page) {
   if (page === "overview") {
     window.location.hash = "";
     window.location.reload();
@@ -498,7 +558,7 @@ function showPage(page) {
     window.location.hash = page;
     return;
   }
-  const details = pageDetails[page];
+  if (page === "assessments") {\n    breadcrumbPage.textContent = "Assessment Management";\n    renderAssessments();\n    window.location.hash = page;\n    return;\n  }\n  const details = pageDetails[page];
   if (!details) return;
   breadcrumbPage.textContent = details[0];
   pageContent.innerHTML = `
