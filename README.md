@@ -99,3 +99,8 @@ The dependency-free responsive shell now includes a synthetic student register, 
 - [Student management UI regression tests](student-management.test.mjs)
 - [Classes and subjects UI regression tests](classes-subjects.test.mjs)
 - [Staff management UI regression tests](staff-management.test.mjs)
+
+
+### Attendance Management preview
+The Attendance workspace provides a daily class register, class/date selection, Present/Absent/Late/Excused statuses, a mark-all-present shortcut, attendance totals, and per-learner/date upsert behavior to avoid duplicate entries. It requires every active learner in the selected class to be marked before saving. The current preview stores records in memory only; it does not write to D1 or a live school account.
+- [Attendance management UI regression tests](attendance-management.test.mjs)
