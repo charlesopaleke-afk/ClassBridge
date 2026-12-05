@@ -196,6 +196,7 @@ async function createBackup() {
       databaseId: cfg.databaseId,
       createdAt: new Date().toISOString(),
       encryption: "AES-256-GCM",
+      keyFingerprint: sha256(cfg.key),
       plaintextBytes: plaintext.length,
       plaintextSha256: sha256(plaintext),
       archiveBytes: encrypted.length,
@@ -252,6 +253,7 @@ async function restoreBackup(manifestKey, targetName, targetId) {
         manifest.formatVersion !== 1 ||
         manifest.databaseId !== cfg.databaseId ||
         manifest.encryption !== "AES-256-GCM" ||
+        manifest.keyFingerprint !== sha256(cfg.key) ||
         !Number.isSafeInteger(Number(manifest.plaintextBytes)) ||
         !Number.isSafeInteger(Number(manifest.archiveBytes)) ||
         typeof manifest.archiveObject !== "string" ||
