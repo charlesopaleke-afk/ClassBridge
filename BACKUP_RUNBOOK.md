@@ -1,49 +1,88 @@
 # ClassBridge — D1 Backup and Restore Runbook
 
-Status: documented procedure; automated backup, durable archive storage and restore verification are NOT yet implemented.
+Status: encrypted backup tooling and automated verification are committed. A durable archive and isolated restore have NOT yet been completed.
 
-## Current verified state — 2026-12-05
+## Current verified Cloudflare state — 2026-12-05
 
 - Production D1 database: `classbridge-db` (`78ae0166-0939-442b-ae17-987d12c8a5fc`).
-- Cloudflare reports 26 tables and a database file size of 507,904 bytes.
+- Cloudflare reports 26 application tables and a database file size of 507,904 bytes.
+- Applied migrations are exactly `0001_initial`, `0002_assessments_and_results` and `0003_result_integrity_guards`.
+- All application tables are empty; only the three schema migration rows exist in `schema_migrations`.
 - Dedicated R2 bucket `classbridge-backups` exists and is bound to the Worker.
-- A read-only listing of the dedicated R2 bucket returned no objects. There is currently no retained backup archive in that bucket.
-- A Cloudflare D1 SQL export job completed and returned a temporary one-hour signed download URL. The SQL file was not downloaded into the project environment or copied into the dedicated R2 bucket. This proves export generation only; it is NOT a recoverable backup.
+- The R2 object listing is empty. No durable backup is currently retained.
+- A Cloudflare D1 SQL export completed and returned a temporary signed URL, but the execution environment could not retrieve that external R2 URL because outbound DNS/network access is restricted. The export was not retained and is NOT a recoverable backup.
 - Google Drive backup remains deferred.
+
+## Tooling committed to the repository
+
+`backup.mjs` uses Node built-ins and the supported Wrangler D1 export command. It encrypts the SQL export with AES-256-GCM, uploads only the encrypted archive and a non-sensitive manifest to the private R2 bucket, reads both objects back, verifies SHA-256 checksums, decrypts the read-back archive and verifies the plaintext checksum.
+
+The restore command refuses the production database ID/name, requires an existing empty isolated D1 database, verifies the archive and manifest before import, then checks restored table count, migration versions and foreign-key integrity.
+
+Commands:
+
+```sh
+# Generate a new 32-byte encryption key once. Store it in a password manager.
+npm run backup:key
+
+# Set the key in your authorized shell from the password manager; do not put it in Git or chat.
+export CLASSBRIDGE_BACKUP_KEY='<base64-key-from-password-manager>'
+export CLOUDFLARE_API_TOKEN='<scoped-cloudflare-api-token>'
+export CLOUDFLARE_ACCOUNT_ID='75ace7fc5e909a13b22abc2fa3fbe69d'
+
+# The Wrangler executable must be installed and authenticated in this environment.
+# Set WRANGLER_BIN if it is not available as "wrangler" on PATH.
+npm run backup:create
+```
+
+The Cloudflare API token needs only the account-level permissions required for D1 read/export and R2 object read/write. Do not use a Global API Key. Wrangler must be pinned and installed from the reviewed project lockfile once npm registry access is available. The current repository intentionally does not pretend Wrangler is installed.
 
 ## Create a durable backup
 
-Use a trusted, authorized workstation with the repository checked out, Node/Wrangler installed from the committed lockfile, and the correct Cloudflare account selected.
+1. Confirm the target is exactly `classbridge-db` and its ID matches `wrangler.toml`.
+2. Generate the encryption key once and store it in an approved password manager or separate secret manager. Keep at least one offline recovery copy. Losing this key makes every encrypted archive unrecoverable.
+3. Set the key and scoped Cloudflare API token only in the authorized shell environment.
+4. Run `npm run backup:create`. The script captures applied migration versions and table count before export, runs `wrangler d1 export classbridge-db --remote`, then confirms the schema markers/count did not change during the export.
+5. The script creates an AES-256-GCM archive and timestamped object key under `classbridge-db/`. The SQL export is held in a temporary directory and removed on completion.
+6. The script uploads the encrypted archive to `classbridge-backups`, reads it back, checks its ciphertext checksum, decrypts it locally and checks the plaintext checksum.
+7. It then uploads and verifies the non-sensitive manifest. A successful command reports `status: verified`, both object keys, checksums, byte count and applied migrations.
+8. Confirm the archive and manifest are present in the R2 bucket. Keep at least three known-good timestamped archives; do not delete an older archive until a newer one has passed a full isolated restore.
 
-1. Confirm the target is exactly `classbridge-db` and verify its database ID against `wrangler.toml`.
-2. Create a full remote SQL export:
-   ```sh
-   npx wrangler d1 export classbridge-db --remote --output=classbridge-db-backup.sql
-   ```
-3. Confirm the command completed successfully, the file exists and is non-empty, and inspect the beginning/end of the SQL without publishing learner records or personal data.
-4. Calculate and record a SHA-256 checksum, export timestamp (UTC), database ID, schema migration versions and file size in a backup manifest. Do not put secrets or learner data in the manifest.
-5. Encrypt the SQL archive before durable storage. Use authenticated encryption (AES-256-GCM or an equivalently reviewed format); keep the encryption key in a dedicated secret manager, never in Git, the SQL file, the manifest or R2 object metadata.
-6. Upload the encrypted archive and non-sensitive manifest to the private `classbridge-backups` R2 bucket. Use a unique timestamped object key, prevent public access, and do not overwrite the last known-good archive.
-7. Read the uploaded object back, verify its size and checksum after decryption, and record the R2 object key and verification result.
-8. Retain more than one known-good backup according to an approved retention policy. Do not delete older archives until a newer archive has passed a restore test.
+Never upload plaintext SQL to R2. Never put the encryption key in R2, Git, the manifest, Worker logs or chat. Do not overwrite the last known-good archive.
 
-## Restore verification
+## Isolated restore verification
 
-1. Restore only into a separate, isolated D1 database first. Never test restore by overwriting production.
-2. Decrypt the archive using the separately held key and verify its SHA-256 checksum before import.
-3. Import using the documented D1 import workflow or a reviewed Wrangler command compatible with the pinned Wrangler version.
-4. Verify `schema_migrations`, expected table count, foreign-key integrity, key indexes/triggers, and representative record counts. Check that the restored application schema matches the backup manifest.
-5. Run the full migration and application test suite against the restored database, including result publication immutability checks.
-6. Record the restore date, source object key, checksum, destination database ID, test results and operator.
-7. Only after a successful isolated restore should the backup be considered recoverable.
+Create a separate, empty D1 database through Cloudflare before running restore. Do not point the restore command at production. Record the isolated database name and ID.
+
+```sh
+export CLASSBRIDGE_BACKUP_KEY='<same-key-from-password-manager>'
+node backup.mjs restore \
+  'classbridge-db/<timestamp>.manifest.json' \
+  'classbridge-restore-verification' \
+  '<isolated-d1-database-id>'
+```
+
+The restore script validates the target name/ID against Cloudflare, refuses the production ID and refuses a non-empty target. It creates a temporary Wrangler config that points only to the isolated database, decrypts and verifies the archive, imports the SQL, then checks table count, foreign-key integrity and migration versions.
+
+A successful restore reports `status: restore-verified`. Keep the isolated database until its result has been reviewed. Do not use a production restore as a test.
 
 ## Migration release gate
 
-Migrations `0004_publication_version_guard.sql` through `0008_invitation_acceptance_guard.sql` are committed but not applied remotely. Do not apply any of these pending migrations to production until:
-- a durable encrypted archive is present in `classbridge-backups`;
-- the archive has been read back and checksum-verified;
-- a restore into an isolated D1 database has passed;
-- the migration has passed against a production-like copy; and
-- a rollback/recovery decision has been documented.
+Migrations `0004_publication_version_guard.sql` through `0008_invitation_acceptance_guard.sql` are committed but not applied remotely. Do not apply any pending migration until:
 
-A D1 export job, an R2 bucket binding, a scheduled task, or an untested archive alone is not proof of a working backup system.
+- an encrypted archive and manifest are present in `classbridge-backups`;
+- both objects have been read back and checksum-verified;
+- the archive has been restored into an isolated D1 database;
+- table count, migration versions and `PRAGMA foreign_key_check` pass;
+- the full repository test suite passes against the restored schema; and
+- the migration/recovery decision is documented.
+
+A D1 export job, an R2 bucket binding, an untested archive or a successful local SQLite test alone is not proof of a working backup system.
+
+## Recovery notes
+
+- Preserve the encryption key independently of Cloudflare and the R2 account.
+- Retain at least three known-good backups and document the retention owner.
+- If a key is rotated, retain the old key until every archive encrypted with it has expired under the approved retention policy.
+- Keep the last known-good archive if a new export, upload, read-back, decrypt or restore test fails.
+- Google Drive backup is intentionally deferred.
