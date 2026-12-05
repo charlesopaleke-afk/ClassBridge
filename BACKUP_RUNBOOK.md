@@ -8,6 +8,7 @@ Status: encrypted backup tooling and automated verification are committed. A dur
 - Cloudflare reports 26 application tables and a database file size of 507,904 bytes.
 - Applied migrations are exactly `0001_initial`, `0002_assessments_and_results` and `0003_result_integrity_guards`.
 - All application tables are empty; only the three schema migration rows exist in `schema_migrations`.
+- A live `PRAGMA foreign_key_check` returned no violations.
 - Dedicated R2 bucket `classbridge-backups` exists and is bound to the Worker.
 - The R2 object listing is empty. No durable backup is currently retained.
 - A Cloudflare D1 SQL export completed and returned a temporary signed URL, but the execution environment could not retrieve that external R2 URL because outbound DNS/network access is restricted. The export was not retained and is NOT a recoverable backup.
