@@ -379,6 +379,91 @@ function renderStaffModule() {
   });
 }
 
+
+const attendanceRecords = [];
+let attendanceDraft = {};
+let attendanceDate = "2026-12-05";
+let attendanceClass = "Primary 4 Blue";
+
+function attendanceLearners() {
+  return students.filter(s => s.status === "active" && s.className === attendanceClass);
+}
+function attendanceForDay() {
+  return attendanceRecords.filter(r => r.date === attendanceDate && r.className === attendanceClass);
+}
+function renderAttendance() {
+  const classNames = [...new Set(students.filter(s=>s.status==="active").map(s=>s.className))].sort();
+  if (!classNames.includes(attendanceClass)) attendanceClass = classNames[0] || "";
+  const learners = attendanceLearners();
+  const saved = attendanceForDay();
+  const savedByStudent = new Map(saved.map(r=>[r.studentId,r.status]));
+  const counts = {present:0,absent:0,late:0,excused:0,unmarked:0};
+  learners.forEach(s=>{
+    const status = savedByStudent.get(s.id);
+    if(status) counts[status]++; else counts.unmarked++;
+  });
+  const rows = learners.map(s=>{
+    const selected = attendanceDraft[s.id] || savedByStudent.get(s.id) || "";
+    return `<tr><td><div class="student-identity"><span class="student-avatar">${escapeHTML((s.first[0]+s.last[0]).toUpperCase())}</span><span><strong>${escapeHTML(s.first)} ${escapeHTML(s.last)}</strong><small>${escapeHTML(s.admission)}</small></span></div></td><td><span class="attendance-class-label">${escapeHTML(s.className)}</span></td><td><select class="attendance-status-select" data-attendance-student="${escapeHTML(s.id)}" aria-label="Attendance status for ${escapeHTML(s.first)} ${escapeHTML(s.last)}"><option value="">Not marked</option><option value="present" ${selected==="present"?"selected":""}>Present</option><option value="absent" ${selected==="absent"?"selected":""}>Absent</option><option value="late" ${selected==="late"?"selected":""}>Late</option><option value="excused" ${selected==="excused"?"selected":""}>Excused</option></select></td></tr>`;
+  }).join("");
+  pageContent.innerHTML = `
+    <div class="page-heading"><div><p class="eyebrow">GREENFIELD SCHOOL · DEMO WORKSPACE</p><h1>Attendance Management</h1><p class="subheading">Take daily class registers and review learner attendance.</p></div><span class="updated-label"><span></span> Preview data</span></div>
+    <div class="notice"><span class="notice-symbol">i</span><span><strong>Demo workspace</strong> — attendance entries are saved in memory for this browser session only. They are not written to ClassBridge D1 or a live school account.</span></div>
+    <div class="attendance-controls panel"><label class="filter-label"><span>Class / arm</span><select id="attendanceClassSelect">${classNames.map(n=>`<option value="${escapeHTML(n)}" ${n===attendanceClass?"selected":""}>${escapeHTML(n)}</option>`).join("")}</select></label><label class="filter-label"><span>Attendance date</span><input id="attendanceDateInput" type="date" value="${attendanceDate}"></label><div class="attendance-control-actions"><button class="secondary-button" id="markAllPresent">Mark all present</button><button class="primary-button" id="saveAttendance">Save register</button></div></div>
+    <div class="student-summary-grid attendance-summary">
+      <article class="student-summary-card"><span>Class strength</span><strong>${learners.length}</strong><small>Active learners in class</small></article>
+      <article class="student-summary-card"><span>Present</span><strong id="attendancePresent">${counts.present}</strong><small>Marked present</small></article>
+      <article class="student-summary-card"><span>Absent / late</span><strong id="attendanceAbsentLate">${counts.absent+counts.late}</strong><small>${counts.absent} absent · ${counts.late} late</small></article>
+      <article class="student-summary-card"><span>Excused / unmarked</span><strong id="attendanceExcused">${counts.excused+counts.unmarked}</strong><small>${counts.excused} excused · ${counts.unmarked} unmarked</small></article>
+    </div>
+    <section class="panel student-register-panel attendance-panel"><div class="student-register-heading"><div><h2>Daily class register</h2><p id="attendanceRegisterCount">${saved.length} of ${learners.length} saved for this date</p></div><span class="updated-label"><span></span> ${escapeHTML(attendanceDate)}</span></div>
+      <div class="table-scroll"><table class="student-table attendance-table"><thead><tr><th>Learner</th><th>Class / arm</th><th>Attendance status</th></tr></thead><tbody id="attendanceRows">${rows || '<tr><td colspan="3">No active learners are enrolled in this class.</td></tr>'}</tbody></table></div>
+      <div class="attendance-footer"><span id="attendanceFeedback" role="status">Select a status for each learner, then save the register.</span><span>One record per learner per date</span></div>
+    </section>
+    <footer class="page-footer"><span>© 2026 ClassBridge</span><span>Built for better school administration <b>•</b> Nigeria</span></footer>`;
+  const refreshSummary = () => {
+    const statuses = {};
+    learners.forEach(s=>{statuses[s.id]=attendanceDraft[s.id] || savedByStudent.get(s.id) || "";});
+    const vals=Object.values(statuses);
+    const n=status=>vals.filter(v=>v===status).length;
+    document.getElementById("attendancePresent").textContent=n("present");
+    document.getElementById("attendanceAbsentLate").textContent=n("absent")+n("late");
+    document.getElementById("attendanceExcused").textContent=n("excused")+n("");
+    document.getElementById("attendanceRegisterCount").textContent=`${saved.length} of ${learners.length} saved for this date`;
+  };
+  document.querySelectorAll("[data-attendance-student]").forEach(select=>select.addEventListener("change",event=>{
+    attendanceDraft[event.target.dataset.attendanceStudent]=event.target.value;
+    refreshSummary();
+  }));
+  document.getElementById("attendanceClassSelect").addEventListener("change",event=>{
+    attendanceClass=event.target.value;attendanceDraft={};renderAttendance();
+  });
+  document.getElementById("attendanceDateInput").addEventListener("change",event=>{
+    if(!event.target.value)return;attendanceDate=event.target.value;attendanceDraft={};renderAttendance();
+  });
+  document.getElementById("markAllPresent").addEventListener("click",()=>{
+    learners.forEach(s=>attendanceDraft[s.id]="present");
+    renderAttendance();
+    document.getElementById("attendanceFeedback").textContent="All learners marked present in the unsaved register.";
+  });
+  document.getElementById("saveAttendance").addEventListener("click",()=>{
+    const missing=learners.filter(s=>!attendanceDraft[s.id] && !savedByStudent.has(s.id));
+    if(missing.length){notify(`Mark all learners before saving. ${missing.length} still unmarked.`);return;}
+    let added=0,updated=0;
+    learners.forEach(s=>{
+      const status=attendanceDraft[s.id] || savedByStudent.get(s.id);
+      if(!status)return;
+      const existing=attendanceRecords.findIndex(r=>r.studentId===s.id && r.date===attendanceDate);
+      const record={studentId:s.id,className:s.className,date:attendanceDate,status,updatedAt:new Date().toISOString()};
+      if(existing>=0){attendanceRecords[existing]=record;updated++;}else{attendanceRecords.push(record);added++;}
+    });
+    attendanceDraft={};
+    renderAttendance();
+    document.getElementById("attendanceFeedback").textContent=`Register saved in this demo session: ${added} new, ${updated} updated.`;
+    notify("Attendance register saved in this demo session only.");
+  });
+}
+
 function showPage(page) {
   if (page === "overview") {
     window.location.hash = "";
@@ -404,6 +489,12 @@ function showPage(page) {
   if (page === "staff") {
     breadcrumbPage.textContent = "Staff Management";
     renderStaffModule();
+    window.location.hash = page;
+    return;
+  }
+  if (page === "attendance") {
+    breadcrumbPage.textContent = "Attendance Management";
+    renderAttendance();
     window.location.hash = page;
     return;
   }
