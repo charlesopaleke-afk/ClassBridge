@@ -50,9 +50,12 @@ This roadmap is outcome-based. Set dates after confirming the pilot school, data
 
 ## Phase 2 — Academic setup and records
 - School profile, sessions and terms.
-- Levels, classes, arms, subjects and class-subject mappings.
-- Student profiles and session enrolments.
-- Staff profiles and teacher assignments.
+- [x] Build a synthetic frontend preview for levels, classes, arms, subjects and session-scoped class-subject mappings (not persisted).
+- [x] Build a synthetic student register preview with search, filters and registration validation (not persisted).
+- [x] Build a synthetic staff directory preview with teaching/non-teaching roles, profile fields, search/filters, and class/subject assignment controls (not persisted).
+- [ ] Implement authenticated D1-backed class, subject and assignment endpoints.
+- [ ] Implement authenticated D1-backed student profiles and session enrolments.
+- [ ] Implement authenticated D1-backed staff profiles and teacher assignments.
 - Parent invitations and verified parent-child links.
 **Exit:** sample school structure and synthetic learners are configured safely.
 
@@ -100,3 +103,7 @@ Attendance, timetable, fees and payment reconciliation, parent-teacher messaging
 
 ## Release gates
 Do not launch the pilot until role/tenant isolation, parent-child access, score boundary/missing-value tests, spreadsheet transaction safety, approval/publication separation, published-result immutability, PDF accuracy, backup restoration and school privacy arrangements are verified.
+
+
+## Frontend implementation notes
+The current vanilla JavaScript shell is an interim preview, not the final React + TypeScript application. Student, academic-structure and staff workflows use synthetic in-memory records only. Do not treat the preview as production data entry. React + TypeScript migration, authenticated API integration, school-scoped authorization, persistence and browser-level QA remain open.
