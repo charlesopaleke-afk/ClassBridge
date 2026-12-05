@@ -6,10 +6,10 @@ const request = new Request("https://classbridge.example/api/schools/school-a/st
   headers: { cookie: "better-auth.session_token=test" }
 });
 const activeMembership = {
-  id: "membership-a", school_id: "school-a", profile_id: "user-a",
+  id: "membership-a", school_id: "school-a", profile_id: "profile-a",
   role: "teacher", status: "active", school_status: "active"
 };
-function setup({ session = { user: { id: "user-a" }, session: { id: "session-a" } }, membership = activeMembership, dbError = false } = {}) {
+function setup({ session = { user: { id: "auth-user-a" }, session: { id: "session-a" } }, membership = activeMembership, dbError = false } = {}) {
   const calls = [];
   const auth = { api: { async getSession(args) { calls.push(args); return session; } } };
   const db = {
@@ -21,21 +21,30 @@ function setup({ session = { user: { id: "user-a" }, session: { id: "session-a" 
   return { auth, db, calls };
 }
 
-test("resolves active school membership from authenticated Better Auth identity", async () => {
+test("maps Better Auth identity to the application profile before resolving school membership", async () => {
   const { auth, db, calls } = setup();
   const result = await resolveAuthenticatedSchoolContext({ auth, request, db, selectedSchoolId: "school-a" });
   assert.equal(result.ok, true);
-  assert.equal(result.profileId, "user-a");
+  assert.equal(result.authUserId, "auth-user-a");
+  assert.equal(result.profileId, "profile-a");
   assert.equal(result.access.membershipId, "membership-a");
   assert.equal(result.access.role, "teacher");
   assert.equal(calls[0].headers, request.headers);
-  assert.match(calls[1], /sm\.profile_id = \? AND sm\.school_id = \?/);
+  assert.match(calls[1], /auth_identity_links ail JOIN school_memberships sm/);
+  assert.deepEqual(calls[2], ["auth-user-a", "school-a"]);
 });
 
 test("does not accept a client identity when there is no valid session", async () => {
   const { auth, db } = setup({ session: null });
   const result = await resolveAuthenticatedSchoolContext({ auth, request, db, selectedSchoolId: "school-a", profileId: "attacker" });
   assert.deepEqual(result, { ok: false, status: 401, error: "unauthorized" });
+});
+
+test("rejects an unlinked Better Auth identity", async () => {
+  const { auth, db } = setup({ membership: null });
+  const result = await resolveAuthenticatedSchoolContext({ auth, request, db, selectedSchoolId: "school-a" });
+  assert.equal(result.ok, false);
+  assert.equal(result.status, 403);
 });
 
 test("rejects a membership belonging to a different school", async () => {
