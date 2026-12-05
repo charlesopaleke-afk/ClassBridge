@@ -30,7 +30,7 @@ Keep SQL migration files at the repository root:
 
 Each migration must be reviewed, committed to GitHub before application, and record its version in `schema_migrations`. Never silently edit a migration already applied to a shared database; add a new migration instead.
 
-The initial migration `0001_initial.sql` was applied to `classbridge-db` on 2026-12-05. Its version is recorded in `schema_migrations`. Do not rerun it against this database.
+The initial migration `0001_initial.sql` and the assessment/results migration `0002_assessments_and_results.sql` were applied to `classbridge-db` on 2026-12-05. Both versions are recorded in `schema_migrations`. Do not rerun them against this database.
 
 For a fresh database, review the SQL and execute the migration with Wrangler from the repository root:
 
