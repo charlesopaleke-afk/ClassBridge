@@ -157,9 +157,9 @@ async function getTableCount(cfg) {
   return count;
 }
 
-async function runWrangler(cfg, args) {
+async function runWrangler(cfg, args, cwd = process.cwd()) {
   const { stdout, stderr } = await execFileAsync(cfg.wrangler, args, {
-    cwd: process.cwd(),
+    cwd,
     maxBuffer: 16 * 1024 * 1024,
     env: process.env
   });
@@ -274,9 +274,12 @@ async function restoreBackup(manifestKey, targetName, targetId) {
       throw new Error("Restore target must be empty; refusing to merge into an existing database");
     }
 
+    const restoreConfigPath = join(temp, "wrangler.toml");
+    const restoreConfig = "name = \"classbridge-restore-verification\"\ncompatibility_date = \"2026-12-05\"\n[[d1_databases]]\nbinding = \"DB\"\ndatabase_name = \"${targetName}\"\ndatabase_id = \"${targetId}\"\n";
+    await writeFile(restoreConfigPath, restoreConfig, { mode: 0o600 });
     await runWrangler(cfg, [
-      "d1", "execute", targetName, "--remote", `--file=${sqlPath}`, "--yes"
-    ]);
+      "d1", "execute", targetName, "--remote", "--file=" + sqlPath, "--yes"
+    ], temp);
 
     const tableCount = await getTableCount(targetCfg);
     if (tableCount !== Number(manifest.tableCount)) {
