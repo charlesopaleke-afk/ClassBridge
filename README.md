@@ -36,7 +36,7 @@ Authentication and role-based access; school/academic setup; student and staff p
 - **API:** Cloudflare Worker `classbridge-api`.
 - **Pilot database:** dedicated Cloudflare D1 database `classbridge-db` (SQLite).
 - **Private backup storage:** dedicated Cloudflare R2 bucket `classbridge-backups`.
-- **Frontend:** Initial responsive PWA shell is committed. The student register now has synthetic records, search, class/status filters and a validated registration dialog. New entries are in-memory demo data only. This remains a dependency-free UI foundation, not the production React + TypeScript application; migrate it when npm registry access allows a genuine dependency lockfile.
+- **Frontend:** Initial responsive PWA shell is committed. The student register now has synthetic records, search, class/status filters and a validated registration dialog. The Classes & Subjects workspace includes Nursery/Primary/JSS/SSS class-arm setup, a subject catalogue, and academic-session-specific class-subject assignments. These are in-memory demo data only. This remains a dependency-free UI foundation, not the production React + TypeScript application; migrate it when npm registry access allows a genuine dependency lockfile.
 - **Authentication:** Better Auth is the selected implementation candidate. The Worker/D1 compatibility spike and its test matrix are documented; build and runtime validation remain pending. No login is active yet.
 - **Google Drive:** deferred. R2 is the planned first backup destination; automated backups are not yet implemented.
 
@@ -77,6 +77,7 @@ D1 is the initial pilot database, not an unconditional forever choice. Review it
 - [Full migration-chain tests](migration-chain.test.mjs)
 - [Score edit-stage regression tests](score-edit-stage.test.mjs)
 - [Student management UI regression tests](student-management.test.mjs)
+- [Classes and subjects UI regression tests](classes-subjects.test.mjs)
 - [Frontend shell smoke tests](frontend.test.mjs)
 - [Server-side school authorization primitives](authorization.mjs)
 - [School authorization regression tests](authorization.test.mjs)
