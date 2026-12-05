@@ -10,6 +10,21 @@
 
 The health endpoint reports database connectivity and the applied schema version. Authentication and automated backups are not implemented yet.
 
+## Secret management — mandatory
+
+- Never commit API keys, passwords, auth secrets, signing keys, service-role tokens, database credentials or email-provider credentials.
+- Never place secrets in frontend environment variables, client-side JavaScript, HTML, public config endpoints, `wrangler.toml` or build arguments that become part of the browser bundle.
+- Configure Worker-only credentials with Cloudflare secrets. Example (run locally from an authorized terminal; do not paste the value into chat or Git):
+  ```sh
+  npx wrangler secret put BETTER_AUTH_SECRET
+  npx wrangler secret put EMAIL_PROVIDER_API_KEY
+  ```
+- Only add a secret when the corresponding backend integration is implemented and ready. These names are examples; the current Worker does not yet require or consume them.
+- Use separate secrets per environment. Do not reuse production credentials for local development.
+- Never print secret values in deployment logs, health responses, errors or diagnostics.
+- Rotate any credential suspected of exposure and remove the leaked value from active deployments. Removing it from the latest commit alone does not erase Git history.
+- A provider publishable key may appear in the frontend only if the provider explicitly documents it as public and it cannot perform privileged actions.
+
 ## D1 resources
 
 - Database: `classbridge-db`
@@ -54,6 +69,18 @@ npx wrangler deploy
 ```
 
 The Worker must retain the `DB` and `BACKUPS` bindings defined in `wrangler.toml`. Never put secrets in this file; use Worker secrets for credentials.
+
+## Frontend release security gate
+
+Before publishing the PWA:
+1. Inspect all frontend environment variables. Treat every variable compiled into browser code as public.
+2. Search the complete production build output and source maps for key-like strings and known secret values.
+3. Verify the browser makes privileged requests only to the ClassBridge Worker, never directly to D1 or private R2 APIs.
+4. Verify no service-role key, database credential, auth signing secret or provider secret is present in browser network requests, storage, HTML or JavaScript.
+5. Configure credentialed CORS only for the exact trusted production frontend origin(s); do not use wildcard origins.
+6. Test that unauthorized users and users from another school cannot access protected records even if they edit requests manually.
+
+Do not release if any privileged credential appears in the client bundle. Revoke and rotate exposed credentials before proceeding.
 
 ## Backup status
 
