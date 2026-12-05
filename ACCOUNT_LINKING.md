@@ -1,73 +1,90 @@
 # ClassBridge — Trusted Invitation and Account Linking
 
-Status: invitation schema, create/revoke services and a guarded acceptance service are committed. No Worker route, Better Auth package integration or email delivery is enabled.
+Status: invitation schema, creation/revocation services and guarded acceptance are committed. No Worker invitation route, Better Auth package integration or email delivery is enabled.
 
-## Purpose
+## Identity model
 
-A Better Auth account is a login identity. A ClassBridge profile is an application identity that may hold memberships in one or more schools. The IDs are intentionally separate. An invitation is the only normal path for attaching a newly authenticated login to an existing school profile.
+A Better Auth account is a login identity. A ClassBridge profile is an application identity that may hold memberships in one or more schools. The IDs are intentionally separate. An invitation is the normal path for attaching a newly authenticated login to an existing school profile.
 
-## Invitation creation
+## Invitation creation and revocation
 
-1. An authenticated school administrator (or another explicitly permitted inviter) selects an existing school membership in their own school.
-2. The server loads that membership and school from D1. The browser cannot choose a profile ID, school ID, role or inviter membership as trusted values.
-3. The server creates a cryptographically random, single-use invitation secret with at least 256 bits of entropy.
-4. Only a SHA-256 hash of the secret is stored. The raw secret is shown once in the invitation URL and must never be logged.
-5. The invitation record is bound to the target membership, normalized intended email, creating membership, creation time and short expiry. It can be revoked. Resending creates a new secret and invalidates the prior pending invitation.
-6. Role and school are inherited from the existing pending membership; accepting an invitation cannot grant or change a role.
+1. An authorized school administrator selects an existing invited membership in their own school.
+2. The server loads the membership, school and inviter membership from D1. Browser-supplied school, role, profile and inviter IDs are not trusted.
+3. The server generates a cryptographically random invitation secret with at least 256 bits of entropy.
+4. Only the SHA-256 hash is stored. The raw secret is returned once for a future trusted delivery mechanism and must never be logged.
+5. The invitation is bound to the intended normalized email, target membership, creating membership, creation time and expiry.
+6. A pending invitation can be revoked with a school-scoped permission check and audit event. A resend must create a new secret and invalidate the old pending invitation.
+7. Role and school are inherited from the existing pending membership; acceptance cannot grant or change a role.
 
-## Current implementation increment\n\n- Migration `0007_school_invitations.sql` stores a unique SHA-256 token hash, normalized intended email, target membership, creator membership, timestamps and pending/accepted/revoked state. It prevents more than one pending invitation per membership, protects identity fields from updates, prevents deletion and rejects inserts for non-invited memberships or inactive schools. It is committed but not applied to the live D1 database.\n- `invitation-workflow.mjs` creates invitations only with the `memberships:manage` permission and an existing invited membership in the selected active school. If the profile already has an email, the invitation email must match it. Creation batches the invitation and audit record; the raw token is returned once and is not stored.\n- The same service supports school-scoped revocation and an audit record. Resend and email delivery are not implemented.\n- `invitation-acceptance.mjs` accepts only a verified Better Auth session user object supplied by a future trusted Worker handler. It hashes the presented token, validates email and invitation state, checks for existing identity links, then performs invitation claim, identity mapping, membership activation and audit insertion in one D1 batch. It never accepts a profile ID, role or school ID from the caller.\n- Migration `0008_invitation_acceptance_guard.sql` adds a CHECK-backed rollback sentinel. The final statement in the batch inserts a sentinel only if the invitation, identity link, active membership, active school and audit event all exist; a failed condition violates the CHECK and is intended to roll back the full D1 batch. The sentinel is then deleted within that same batch. This design still requires a real Cloudflare D1 integration test to confirm transactional behavior under concurrent requests.\n- Unit tests use a mock D1 adapter. They do not prove Cloudflare D1 transactional rollback or concurrent-request behavior.\n\n## Acceptance requirements
+The creation and revocation services are implemented in `invitation-workflow.mjs`. They are not exposed through Worker routes, and email delivery/resend is not enabled.
 
-The acceptance service requires all of the following; a future endpoint must obtain the session user only from Better Auth's validated session:
+## Acceptance safeguards
 
-- A valid Better Auth session.
-- A Better Auth email address that Better Auth marks as verified.
-- Exact normalized equality between the verified session email and the invitation's intended email.
-- A valid, unexpired, unrevoked, unused invitation secret whose hash matches in constant time where application comparison is used.
-- The target membership still exists in the same school and remains in the invited state.
-- The school remains active.
-- The authenticated Better Auth user is not already linked to a different ClassBridge profile.
-- The target profile is not already linked to a different Better Auth user.
+The acceptance service in `invitation-acceptance.mjs` requires a verified Better Auth session user object supplied by a future trusted Worker handler. It hashes the presented token and validates:
 
-Never link by an unverified email, display name, client-supplied profile ID, user-editable metadata or a guessed matching rule. If a profile already has an identity link, an administrator-assisted recovery process must verify ownership rather than overwrite the link.
+- exact normalized match between the verified session email and intended invitation email;
+- pending, unexpired and unrevoked invitation state;
+- target membership remains invited in the same active school;
+- the Better Auth user ID is not already linked; and
+- the target profile is not already linked to a different Better Auth user.
 
-## Atomic acceptance
+It does not accept client-supplied profile, membership, role or school IDs. Public token failures use a generic response.
 
-The implementation must use a single D1 transactional batch or an equivalent guarded transaction. The intended sequence is:
+## Atomic acceptance and concurrency
 
-1. Conditionally claim the invitation only if its token hash, expiry, status and target membership state still match.
-2. Insert the Better Auth user ID to profile ID mapping, relying on unique constraints to reject an existing conflicting mapping.
-3. Activate the invited school membership only if it is still invited and belongs to the invitation's school.
-4. Append an audit event recording the invitation acceptance without storing the raw secret.
-5. Confirm every conditional write affected exactly one row. If any guard fails, roll back the whole operation.
+Migration `0008_invitation_acceptance_guard.sql` adds two internal tables:
 
-The service uses a single D1 batch and a CHECK-backed rollback sentinel so a failed invariant causes a SQL error within that batch. Unit tests verify the statement sequence and sentinel constraint, but do not prove Cloudflare D1 transaction rollback or concurrent-request behavior. A package-managed Worker/D1 integration test is mandatory before enabling the route. Do not implement this as independent sequential writes.
+- `invitation_acceptance_claims` has one row per invitation. Its primary key makes the claim unique. The claim records a unique claim ID, authenticated user ID and timestamp. It is retained as a durable acceptance ledger.
+- `invitation_acceptance_checks` is a temporary CHECK-backed rollback sentinel. A failed invariant attempts to insert `passed = 0`, violating the table constraint and forcing a SQL error inside the batch.
+
+The acceptance batch follows this order:
+
+1. Insert a unique claim only if the invitation is still pending, unexpired, has the matching token hash, belongs to an invited membership and the school is active.
+2. Mark the invitation accepted only when the current request owns that claim.
+3. Insert the auth-user-to-profile identity link only when the claim and accepted invitation match.
+4. Activate the existing invited membership without changing its role.
+5. Append the acceptance audit event only for the claim owner.
+6. Insert the CHECK-backed sentinel only if the claim, accepted invitation, active school/membership, identity link and audit event all exist.
+7. Delete the temporary sentinel within the same batch.
+
+The unique claim closes a race that the original final-state-only sentinel did not close: a losing request could otherwise observe the winner's accepted state and write a duplicate audit event even though its own conditional writes changed zero rows.
+
+## Test evidence and remaining proof
+
+`invitation-acceptance-sqlite.test.mjs` exercises the real service SQL against Node's SQLite engine through a small D1-compatible adapter. It covers:
+
+- successful acceptance and all expected committed records;
+- forced audit-write suppression, proving the simulated atomic batch rolls back earlier writes when the final sentinel fails; and
+- competing acceptance requests, proving exactly one request succeeds and only one acceptance audit event is retained in the SQLite-backed model.
+
+These tests are stronger than mocked statement-sequence tests, but the adapter implements the transaction boundary itself. They do **not** prove Cloudflare D1's live batch behavior, production concurrency semantics, or Worker request/session integration. A real Cloudflare D1 integration test remains mandatory before enabling an acceptance route.
+
+## Required production tests
+
+- verified correct email accepts a valid invitation once;
+- unverified, mismatched, expired, revoked and reused tokens are rejected;
+- raw invitation secrets are never persisted or logged;
+- two concurrent requests cannot create duplicate identity links, memberships or audit events;
+- existing auth-user/profile identity conflicts fail closed;
+- cross-school, suspended-school and changed-membership attempts fail;
+- any failed statement or sentinel leaves invitation, claim, membership, identity link and audit state unchanged;
+- parent-child links remain unverified until their separate review is completed.
 
 ## Abuse controls
 
 - Rate-limit invitation creation and acceptance by school, actor and network/client signal.
-- Use generic public errors so token probing cannot reveal whether an email or profile exists.
-- Keep expiry short (recommended initial default: 48 hours), make tokens one-time use and support revocation.
+- Keep invitation expiry short; the proposed initial default is 48 hours, subject to product configuration.
 - Never put raw invitation secrets in logs, analytics, audit metadata or error reports.
-- Send invitations only through a verified transactional email provider; until configured, do not expose live email invitation flows.
+- Send invitations only through a verified transactional email provider.
 - Require recent authentication or re-authentication for privileged invitation creation and identity recovery.
-- Audit creation, resend, revoke, accept and failed privileged recovery attempts.
+- Audit creation, revocation and acceptance without storing the raw secret.
 
 ## Parent and student access
 
-Parent-to-student links are a separate verification workflow. Accepting a school membership invitation does not automatically verify a parent-child relationship. Parent access remains blocked until an authorized school staff member verifies the relationship and the specific student link.
+Parent-to-student links are a separate verification workflow. Accepting a school membership invitation does not automatically verify a parent-child relationship. Parent access remains blocked until authorized school staff verify the relationship and specific student link.
 
-## Required tests before release
+## Current release boundary
 
-- Correct verified email accepts a valid invitation exactly once.
-- Unverified email, mismatched email, expired, revoked and already-used tokens are rejected.
-- Token hash is stored; raw token is never persisted or logged.
-- Concurrent acceptance attempts cannot create two links or activate a membership twice.
-- Existing auth-user-to-other-profile and profile-to-other-auth-user conflicts fail closed.
-- Cross-school invitation and suspended-school attempts fail.
-- Client-supplied role, profile, membership and school values are ignored/rejected.
-- Failed batch leaves invitation, membership, identity link and audit state unchanged.
-- Parent-child link remains unverified until its separate review is completed.
+Migrations 0006, 0007 and 0008 define identity mapping, invitation records and guarded acceptance; none is applied remotely. Better Auth is not installed or wired. No invitation Worker routes or email delivery are enabled. The frontend remains a synthetic in-memory preview.
 
-## Current boundary
-
-Migrations 0006, 0007 and 0008 define the identity map, invitation table and acceptance rollback sentinel; none is applied remotely. Create, revoke and accept services are not exposed through Worker routes. Better Auth is not installed or wired, and no email delivery is enabled. The frontend is still a synthetic in-memory preview. Backup restoration, Better Auth package installation/build, generated auth schema review and end-to-end D1 transaction tests remain release gates.
+Before applying migrations or exposing routes, ClassBridge still needs a durable encrypted D1 backup in the dedicated R2 bucket, an independently verified isolated restore, a reproducible package-managed Worker build, Better Auth schema review and live Cloudflare D1 transaction/concurrency tests.
