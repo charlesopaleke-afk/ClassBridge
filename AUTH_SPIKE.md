@@ -2,6 +2,8 @@
 
 Status: design and test plan only. No authentication code is enabled in the deployed Worker.
 
+Initial dependency baseline: Better Auth **1.7.29** (latest stable observed on 2026-12-05). Pin the exact version in the package manifest and lockfile for the spike; do not use the 1.8 beta channel for this first compatibility test. Re-check release notes and security advisories before installing.
+
 ## Verified integration direction
 
 The current Better Auth documentation supports Cloudflare D1 as a native database binding. The compatibility spike should use Better Auth's built-in D1/Kysely integration rather than adding Drizzle or a community Cloudflare adapter without a concrete need.
