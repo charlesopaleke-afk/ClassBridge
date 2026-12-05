@@ -10,6 +10,7 @@
     "test:all": "npm run security:test && npm test && npm run security:scan",
     "backup:key": "node backup.mjs generate-key",
     "backup:create": "node backup.mjs create",
-    "backup:restore": "node backup.mjs restore"
+    "backup:restore": "node backup.mjs restore",
+    "test:d1:integration": "node d1-integration.mjs"
   }
 }
