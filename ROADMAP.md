@@ -18,6 +18,9 @@ This roadmap is outcome-based. Set dates after confirming the pilot school, data
 - [x] Bind the dedicated D1 database and R2 bucket to `classbridge-api`.
 - [ ] Verify the deployed `/health` endpoint from an external client.
 - Build responsive app shell and environments.
+- [x] Record authentication architecture decision: Better Auth with native D1 integration is the recommended candidate.
+- [ ] Run Better Auth + Worker + D1 compatibility spike, including D1 transaction/failure behavior.
+- [ ] Select transactional email provider and verify sending domain before live verification/reset emails.
 - Implement authentication, profiles, school and membership model.
 - Implement server/database authorization and tenant boundaries.
 - Add migrations, synthetic seed data, automated tests and audit infrastructure.
