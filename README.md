@@ -37,7 +37,7 @@ Authentication and role-based access; school/academic setup; student and staff p
 - **Pilot database:** dedicated Cloudflare D1 database `classbridge-db` (SQLite).
 - **Private backup storage:** dedicated Cloudflare R2 bucket `classbridge-backups`.
 - **Frontend:** React + TypeScript responsive PWA is the next build stage.
-- **Authentication:** Better Auth is the selected implementation candidate. The Worker/D1 compatibility spike is being defined; no login is active yet.
+- **Authentication:** Better Auth is the selected implementation candidate. The Worker/D1 compatibility spike and its test matrix are documented; build and runtime validation remain pending. No login is active yet.
 - **Google Drive:** deferred. R2 is the planned first backup destination; automated backups are not yet implemented.
 
 D1 is the initial pilot database, not an unconditional forever choice. Review its single-writer/concurrency and per-database storage limits against pilot usage; preserve portability so a move to managed PostgreSQL remains possible.
