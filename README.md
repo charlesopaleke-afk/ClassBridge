@@ -65,7 +65,7 @@ D1 is the initial pilot database, not an unconditional forever choice. Review it
 - [Worker entry point](worker.js)
 - [Wrangler configuration](wrangler.toml)
 - [Architecture decisions](ARCHITECTURE.md)
-- [Deployment and database operations](OPERATIONS.md)
+- [Deployment and database operations](OPERATIONS.md)\n- [Dependency-free secret scanner](secret-scan.mjs)
 
 ## Definition of pilot success
 A pilot school can configure its academic structure, register learners, assign teachers, enter and validate marks, review and publish results, and give parents/students accurate downloadable report cards—with no unauthorized access or unexplained score changes.
@@ -75,6 +75,6 @@ Fees/payments, payroll, transport, library, timetable optimization, biometric at
 
 ## Repository conventions
 - Keep files at the repository root; do not create `src/`, `docs/`, `public/`, `database/` or other subfolders.
-- Keep secrets, credentials, real student data and production exports out of Git.
+- Keep secrets, credentials, real student data and production exports out of Git. Run `npm run security:test` and `npm run security:scan` before each release; scan the generated frontend build separately.
 - Use synthetic data for development and demos.
 - Update the relevant root-level specification before changing grading, result workflow, access or tenancy behavior.
