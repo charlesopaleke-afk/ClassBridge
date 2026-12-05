@@ -27,7 +27,7 @@ This roadmap is outcome-based. Set dates after confirming the pilot school, data
 - [x] Add a minimal root package manifest and lockfile for dependency-free security checks.
 - [x] Add a dependency-free secret scanner with self-tests and fail-closed explicit scan targets.
 - [x] Add Node built-in Worker route/security smoke tests and frontend shell smoke tests for health, method rejection, unknown routes, error redaction, bodyless `HEAD` responses, security headers, accessible shell navigation, module coverage and PWA shell configuration (full hosted CI suite; latest invitation-claim CI run passed on 2026-12-05 (125 tests, 0 failures)).
-- [x] Add GitHub Actions CI for pushes and pull requests: Node 22, locked dependency install, full test suite and secret scan. Hosted CI is active; latest identity-mapping run passed on 2026-12-05.
+- [x] Add GitHub Actions CI for pushes and pull requests: Node 22, locked dependency install, full test suite and secret scan. Hosted CI is active; latest invitation-claim run passed on 2026-12-05 (125 tests, 0 failures).
 - [x] Identify Wrangler 4.171.0 as the stable npm release observed on 2026-12-05; registry installation and lockfile generation remain blocked by npm DNS resolution (`EAI_AGAIN`).
 - [x] Add a database migration test suite using Node's built-in SQLite module; the complete eight-migration chain, migration markers, foreign-key integrity, publication triggers, score edit-stage triggers and invitation claim constraints are covered in CI.
 - [x] Add migrations 0004–0008 for publication-version integrity, score edit-stage guards, auth identity mapping, school invitations and guarded one-time invitation acceptance.
@@ -49,8 +49,10 @@ This roadmap is outcome-based. Set dates after confirming the pilot school, data
 - [ ] Add resource-level parent-child and teacher-assignment scope checks; role permission alone is not sufficient to read a student or class record.
 - Implement authentication, profiles, school and membership model.
 - Add migrations, synthetic seed data, automated tests and audit infrastructure.
-- [x] Document the D1 backup/restore runbook and verify the dedicated R2 bucket is currently empty; an export job completed but no durable archive has been retained.
-- [ ] Implement encrypted D1 export retention in R2 and pass an isolated restore test.
+- [x] Document the D1 backup/restore runbook and verify the dedicated R2 bucket is currently empty; the completed export could not be retrieved from this restricted execution environment.
+- [x] Implement dependency-free AES-256-GCM D1 backup tooling with R2 upload, read-back checksum/decryption verification, manifest and isolated restore safeguards.
+- [ ] Install and validate the pinned Wrangler CLI in an authorized workstation, generate/store the backup key outside Cloudflare, create a durable R2 archive and pass an isolated restore test.
+- [ ] Prove D1 batch rollback and invitation acceptance concurrency against a live isolated Cloudflare D1 database.
 - [ ] Configure production secrets, backups and restoration process.
 - [ ] Run secret scans against the actual production frontend bundle and source maps after frontend implementation.
 **Exit:** test users can sign in and only access authorized school-scoped data.
