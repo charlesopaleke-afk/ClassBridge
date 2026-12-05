@@ -6,12 +6,13 @@ Initial dependency baseline: Better Auth **1.7.29** (latest stable observed on 2
 
 ## Latest execution checkpoint — 2026-12-05
 
-- The repository's dependency-free verification command `npm run test:all` passed locally on Node 22.16.0: 12/12 Node tests, 11/11 secret-scanner self-tests, and the repository secret scan.
-- The Node built-in SQLite test runner emits its documented experimental-feature warning in this runtime; the tests still pass.
-- A fresh npm registry check at 08:29 UTC again failed with `EAI_AGAIN getaddrinfo registry.npmjs.org`. Wrangler 4.171.0 and Better Auth 1.7.29 therefore remain uninstalled; no package lockfile for those dependencies has been generated.
-- Worker smoke coverage was extended to assert the full API security-header set on `OPTIONS` rejection and unknown-route responses. The complete local suite now passes 13/13 tests, alongside 11/11 scanner self-tests and the repository scan.
-- The latest repository changes have not been deployed to the Worker. The production D1 migration 0004 remains unapplied pending a verified backup/rollback procedure.
-- Next gate: restore npm registry access, install exact pinned dependencies, generate and commit the real lockfile, then prove a local package-aware Worker bundle before adding auth code.
+- The latest hosted GitHub Actions run passed 125/125 tests and the repository secret scan.
+- The invitation acceptance suite now exercises a real SQLite-backed D1-compatible adapter for commit, forced rollback and competing requests. This is not a live Cloudflare D1 proof; the real D1 integration test remains a release gate.
+- Backup tooling is now committed in `backup.mjs`: AES-256-GCM encryption, timestamped R2 archive and manifest upload, read-back verification, decryption/checksum checks, and guarded restore into an empty isolated D1 database.
+- The production D1 database still has only migrations 0001–0003 applied. Migrations 0004–0008 remain unapplied.
+- The dedicated R2 bucket is currently empty. The Cloudflare export API completed an export, but the temporary signed URL could not be downloaded in this execution environment because outbound DNS/network access to the external R2 host is unavailable.
+- Wrangler and Better Auth are still not installed in the repository. The npm registry has previously failed DNS resolution (`EAI_AGAIN`); do not fabricate dependencies or a lockfile.
+- Next gate: install the reviewed Wrangler version in an authorized workstation, create and verify a durable encrypted backup, restore into a separate D1 database, then run the live D1 transaction/concurrency test before applying migrations or deploying auth.
 
 ## Verified integration direction
 
