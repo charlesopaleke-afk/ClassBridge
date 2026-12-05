@@ -64,7 +64,7 @@ test('accepts a valid invitation using only verified session identity and guarde
   assert.match(db.batchStatements[1].sql, /status = 'pending'/);
   assert.match(db.batchStatements[2].sql, /INSERT INTO auth_identity_links/);
   assert.match(db.batchStatements[3].sql, /status = 'active'/);
-  assert.match(db.batchStatements[3].sql, /membership\.invitation_accepted/);
+  assert.match(db.batchStatements[4].sql, /membership\.invitation_accepted/);
   assert.match(db.batchStatements[5].sql, /CASE WHEN EXISTS/);
   assert.match(db.batchStatements[5].sql, /invitation_acceptance_checks/);
   assert.match(db.batchStatements[6].sql, /DELETE FROM invitation_acceptance_checks/);
