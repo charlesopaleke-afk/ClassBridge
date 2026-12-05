@@ -43,7 +43,10 @@ If any security-critical operation can leave a valid credential, session or reus
 
 ## Worker integration checks
 
-1. Add a root-level `package.json` and committed lockfile; pin Better Auth 1.7.29 and a reviewed Wrangler 4.x version. Do not install `latest` in repeatable builds.
+1. Add a root-level `package.json` and committed lockfile; pin Better Auth 1.7.29 and Wrangler 4.171.0 for the initial reproducible build. Wrangler 4.171.0 is the stable npm `latest` observed on 2026-12-05; confirm package installation and lockfile integrity from the npm registry before committing the dependency. Do not install `latest` in repeatable builds.
+
+Wrangler version reference: https://www.npmjs.com/package/wrangler?activeTab=versions
+Cloudflare installation guidance: https://developers.cloudflare.com/workers/wrangler/install-and-update/
 2. Adopt Wrangler as the package-aware build/deploy path. The current Worker has no package manifest or lockfile and is a plain JavaScript entry point; its existing direct-upload deployment path does not prove npm dependencies are bundled. Do not add a Better Auth import to `worker.js` until this packaging path builds successfully.
 3. Preserve the existing root-level `worker.js` and `wrangler.toml` convention. No `src/`, `lib/`, `functions/` or other source subfolders.
 4. Construct the Better Auth instance inside the Worker request handler using that request's `env.DB` binding and `env.BETTER_AUTH_SECRET`; do not keep a D1-bound auth instance at module scope.
