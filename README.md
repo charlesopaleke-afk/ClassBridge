@@ -72,6 +72,7 @@ D1 is the initial pilot database, not an unconditional forever choice. Review it
 - [Dependency-free secret scanner](secret-scan.mjs)
 - [Worker security smoke tests](worker.test.mjs)
 - [Publication guard tests](publication-guard.test.mjs)
+- [Full migration-chain tests](migration-chain.test.mjs)
 
 ## Definition of pilot success
 A pilot school can configure its academic structure, register learners, assign teachers, enter and validate marks, review and publish results, and give parents/students accurate downloadable report cards—with no unauthorized access or unexplained score changes.
