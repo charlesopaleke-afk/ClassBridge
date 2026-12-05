@@ -94,3 +94,19 @@ test("HEAD on degraded health preserves 503 and security headers without a body"
   assert.equal(head.headers.get("content-security-policy"), get.headers.get("content-security-policy"));
   assert.equal(await head.text(), "");
 });
+
+test("unsupported methods and missing routes retain API security headers", async () => {
+  for (const [path, method, expectedStatus] of [
+    ["/api/students", "OPTIONS", 405],
+    ["/not-a-route", "GET", 404]
+  ]) {
+    const response = await worker.fetch(request(path, method), mockEnv());
+    assert.equal(response.status, expectedStatus);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(response.headers.get("x-frame-options"), "DENY");
+    assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+    assert.equal(response.headers.get("permissions-policy"), "camera=(), microphone=(), geolocation=()");
+    assert.equal(response.headers.get("content-security-policy"), "default-src 'none'; frame-ancestors 'none'");
+  }
+});
