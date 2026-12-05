@@ -9,7 +9,8 @@ const migrationFiles = [
   '0003_result_integrity_guards.sql',
   '0004_publication_version_guard.sql',
   '0005_score_edit_stage_guard.sql',
-  '0006_auth_identity_links.sql'
+  '0006_auth_identity_links.sql',
+  '0007_school_invitations.sql'
 ];
 
 function applyMigrations() {
@@ -31,7 +32,8 @@ test('the complete migration chain applies cleanly in order', () => {
     '0003_result_integrity_guards',
     '0004_publication_version_guard',
     '0005_score_edit_stage_guard',
-    '0006_auth_identity_links'
+    '0006_auth_identity_links',
+    '0007_school_invitations'
   ]);
   assert.equal(db.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);
   assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
@@ -43,7 +45,7 @@ test('the complete schema contains the expected academic, audit and identity tab
   const db = applyMigrations();
   const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(row => row.name));
   for (const name of [
-    'schools', 'profiles', 'auth_identity_links', 'school_memberships',
+    'schools', 'profiles', 'auth_identity_links', 'school_invitations', 'school_memberships',
     'academic_sessions', 'academic_terms', 'school_levels', 'classes',
     'class_arms', 'subjects', 'students', 'student_enrolments', 'staff',
     'teacher_assignments', 'parent_student_links', 'audit_logs',
@@ -84,5 +86,50 @@ test('publication and append-only integrity triggers are present after the full 
   ]) {
     assert.ok(triggers.has(name), `missing expected trigger: ${name}`);
   }
+  db.close();
+});
+
+test('school invitations store only unique hashes and enforce pending membership scope', () => {
+  const db = applyMigrations();
+  db.exec(`
+    INSERT INTO schools (id,name,slug,created_at,updated_at) VALUES ('s','Test School','test-school','now','now');
+    INSERT INTO profiles (id,display_name,email,created_at,updated_at) VALUES
+      ('admin-profile','Admin','admin@example.com','now','now'),
+      ('teacher-profile','Teacher','teacher@example.com','now','now');
+    INSERT INTO school_memberships (id,school_id,profile_id,role,status,created_at,updated_at) VALUES
+      ('admin-membership','s','admin-profile','school_admin','active','now','now'),
+      ('teacher-membership','s','teacher-profile','teacher','invited','now','now');
+    INSERT INTO school_invitations
+      (id,school_id,membership_id,invited_email,token_hash,created_by_membership_id,created_at,expires_at)
+      VALUES ('i1','s','teacher-membership','teacher@example.com',printf('%064d',1),'admin-membership','2026-12-01','2026-12-03');
+  `);
+  assert.throws(() => db.exec(`
+    INSERT INTO school_invitations
+      (id,school_id,membership_id,invited_email,token_hash,created_by_membership_id,created_at,expires_at)
+      VALUES ('i2','s','teacher-membership','teacher@example.com',printf('%064d',2),'admin-membership','2026-12-01','2026-12-03');
+  `), /UNIQUE constraint failed/);
+  assert.throws(() => db.exec(`
+    INSERT INTO school_invitations
+      (id,school_id,membership_id,invited_email,token_hash,created_by_membership_id,created_at,expires_at)
+      VALUES ('i3','s','teacher-membership','teacher@example.com',printf('%064d',1),'admin-membership','2026-12-01','2026-12-03');
+  `), /UNIQUE constraint failed/);
+  assert.throws(() => db.exec("UPDATE school_invitations SET token_hash = printf('%064d',3) WHERE id = 'i1'"), /immutable/);
+  assert.throws(() => db.exec("DELETE FROM school_invitations WHERE id = 'i1'"), /cannot be deleted/);
+  db.close();
+});
+
+test('invitation schema rejects a membership that is not invited or belongs to a suspended school', () => {
+  const db = applyMigrations();
+  db.exec(`
+    INSERT INTO schools (id,name,slug,status,created_at,updated_at) VALUES ('s','Test School','test-school','suspended','now','now');
+    INSERT INTO profiles (id,display_name,created_at,updated_at) VALUES ('p','Teacher','now','now');
+    INSERT INTO school_memberships (id,school_id,profile_id,role,status,created_at,updated_at)
+      VALUES ('m','s','p','teacher','invited','now','now');
+  `);
+  assert.throws(() => db.exec(`
+    INSERT INTO school_invitations
+      (id,school_id,membership_id,invited_email,token_hash,created_by_membership_id,created_at,expires_at)
+      VALUES ('i','s','m','teacher@example.com',printf('%064d',1),'m','2026-12-01','2026-12-03');
+  `), /invited membership in an active school/);
   db.close();
 });
