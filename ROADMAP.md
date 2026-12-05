@@ -54,7 +54,8 @@ This roadmap is outcome-based. Set dates after confirming the pilot school, data
 - Add migrations, synthetic seed data, automated tests and audit infrastructure.
 - [x] Document the D1 backup/restore runbook and verify the dedicated R2 bucket is currently empty; the completed export could not be retrieved from this restricted execution environment.
 - [x] Implement dependency-free AES-256-GCM D1 backup tooling with R2 upload, read-back checksum/decryption verification, manifest and isolated restore safeguards.
-- [ ] Install and validate the pinned Wrangler CLI in an authorized workstation, generate/store the backup key outside Cloudflare, create a durable R2 archive and pass an isolated restore test.
+- [x] Add a manual GitHub Actions encrypted-backup workflow using exact Wrangler 4.171.0, with secrets supplied only through GitHub Actions repository secrets; workflow intentionally remains manual until the first restore is proven.
+- [ ] Add the backup key and least-privilege Cloudflare token as GitHub Actions secrets, run the manual backup, verify both R2 objects and pass an isolated restore test.
 - [ ] Prove the invitation acceptance service through the exact Worker D1 binding, authenticated session and request route; the API-level D1 batch test is already complete.
 - [ ] Configure production secrets, backups and restoration process.
 - [ ] Run secret scans against the actual production frontend bundle and source maps after frontend implementation.
