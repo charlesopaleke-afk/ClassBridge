@@ -39,8 +39,8 @@ Never accept `profile_id`, `membership_id`, `role` or permission arrays from the
 ## Resource-level restrictions
 
 The role matrix is necessary but not sufficient:
-- Teachers may only access assigned class/subject/session records.
-- Parents may only access students connected through a verified, active parent-student link.
+- Teachers may only access assigned class/subject/session records. A class-level assignment with a null arm covers all arms; an arm-specific assignment covers only that arm.
+- Parents may only access students connected through a verified, active parent-student link, and may read published results only.
 - Students may only access their own permitted records.
 - Parent/student result access is limited to published versions unless the school explicitly approves another disclosure workflow.
 - A school ID in a URL or request body never overrides the membership check.
@@ -53,6 +53,7 @@ The initial defaults separate teacher entry, leadership review/approval and admi
 ## Implementation status
 
 - `authorization.mjs` contains dependency-free, fail-closed permission primitives.
+- `resource-authorization.mjs` adds D1-row-backed teacher assignment and parent-child published-result scope guards. Its tests cover cross-school/session/class/arm/subject access, inactive/unverified links and unpublished results. The Worker must load the assignment/link from D1 before calling these helpers; never accept these rows from the browser.
 - `authorization.test.mjs` covers active membership matching, cross-school denial, inactive membership denial, unknown roles and core role separation.
 - These primitives are not yet wired into Worker routes.
 - `result-workflow.mjs` loads active memberships from D1 for the authenticated profile, checks score-entry permission and teacher assignment scope, validates enrolled learners and template components, and commits a bounded score batch with result-event and audit-log records in one D1 batch.
