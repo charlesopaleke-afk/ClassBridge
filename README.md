@@ -38,7 +38,7 @@ Authentication and role-based access; school/academic setup; student and staff p
 - **Private backup storage:** dedicated Cloudflare R2 bucket `classbridge-backups`.
 - **Frontend:** Initial responsive PWA shell is committed. The student register now has synthetic records, search, class/status filters and a validated registration dialog. The Classes & Subjects workspace includes Nursery/Primary/JSS/SSS class-arm setup, a subject catalogue, and academic-session-specific class-subject assignments. These are in-memory demo data only. This remains a dependency-free UI foundation, not the production React + TypeScript application; migrate it when npm registry access allows a genuine dependency lockfile.
 - **Authentication:** Better Auth is the selected implementation candidate. The Worker/D1 compatibility spike and its test matrix are documented; build and runtime validation remain pending. No login is active yet.
-- **Google Drive:** deferred. R2 is the planned first backup destination; automated backups are not yet implemented.
+- **Google Drive:** deferred. R2 is the first backup destination. Encrypted backup and isolated restore tooling is committed; a durable archive and successful restore still need to be completed.
 
 D1 is the initial pilot database, not an unconditional forever choice. Review its single-writer/concurrency and per-database storage limits against pilot usage; preserve portability so a move to managed PostgreSQL remains possible.
 
