@@ -26,6 +26,10 @@ test("root exposes only public service metadata", async () => {
   const response = await worker.fetch(request("/"), mockEnv());
   const body = await response.json();
   assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(response.headers.get("x-frame-options"), "DENY");
+  assert.equal(response.headers.get("content-security-policy"), "default-src 'none'; frame-ancestors 'none'");
   assert.equal(body.name, "ClassBridge");
   assert.equal(body.endpoints.health, "/health");
   assert.equal(JSON.stringify(body).includes("secret"), false);
