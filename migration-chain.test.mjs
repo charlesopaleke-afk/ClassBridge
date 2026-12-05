@@ -7,7 +7,8 @@ const migrationFiles = [
   '0001_initial.sql',
   '0002_assessments_and_results.sql',
   '0003_result_integrity_guards.sql',
-  '0004_publication_version_guard.sql'
+  '0004_publication_version_guard.sql',
+  '0005_score_edit_stage_guard.sql'
 ];
 
 function applyMigrations() {
@@ -27,7 +28,8 @@ test('the complete migration chain applies cleanly in order', () => {
     '0001_initial',
     '0002_assessments_and_results',
     '0003_result_integrity_guards',
-    '0004_publication_version_guard'
+    '0004_publication_version_guard',
+    '0005_score_edit_stage_guard'
   ]);
   assert.equal(db.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);
   assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
@@ -61,7 +63,10 @@ test('publication and append-only integrity triggers are present after the full 
     'audit_logs_no_update',
     'audit_logs_no_delete',
     'result_events_no_update',
-    'result_events_no_delete'
+    'result_events_no_delete',
+    'student_scores_edit_stage_insert',
+    'student_scores_edit_stage_update',
+    'student_scores_edit_stage_delete'
   ]) {
     assert.ok(triggers.has(name), `missing expected trigger: ${name}`);
   }
