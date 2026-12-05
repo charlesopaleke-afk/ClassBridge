@@ -23,10 +23,12 @@ test("portal shell references local stylesheet and application script", () => {
 });
 
 test("all planned MVP areas have a navigation entry and safe preview state", () => {
-  for (const page of ["students", "staff", "classes", "attendance", "assessments", "results", "reports", "settings"]) {
+  for (const page of ["staff", "classes", "attendance", "assessments", "results", "reports", "settings"]) {
     assert.match(html, new RegExp(`data-page="${page}"`));
     assert.match(js, new RegExp(`^\\s*${page}:`, "m"));
   }
+  assert.match(html, /data-page="students"/);
+  assert.match(js, /function renderStudents\(\)/);
   assert.match(html, /Demo workspace/);
   assert.match(js, /No student or staff records are stored or changed/);
 });
