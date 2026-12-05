@@ -67,7 +67,7 @@ function selfTest() {
     { label: "GitHub token", text: "ghp_" + "a".repeat(36), expected: true },
     { label: "Google key", text: "AIza" + "a".repeat(35), expected: true },
     { label: "Stripe key", text: "sk_live_" + "a".repeat(24), expected: true },
-    { label: "private key header", text: "-----BEGIN PRIVATE KEY-----", expected: true },
+    { label: "private key header", text: "-----BEGIN " + "PRIVATE KEY-----", expected: true },
     { label: "runtime environment reference", text: 'const apiKey = process.env.API_KEY;', expected: false },
     { label: "documented placeholder", text: 'const secret = "replace_me_with_a_real_secret";', expected: false }
   ];
