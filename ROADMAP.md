@@ -47,7 +47,8 @@ This roadmap is outcome-based. Set dates after confirming the pilot school, data
 - [ ] Integrate authorization primitives with the authenticated Worker request context after Better Auth packaging and session validation are complete.
 - [x] Verify the invitation acceptance SQL batch against a real isolated Cloudflare D1 database: forced CHECK failure rolls back prior writes; two concurrent acceptances produce one winner and one claim/identity/audit record. Evidence: `D1_INTEGRATION_RESULTS.md`.
 - [ ] Repeat the transaction/concurrency test through the exact Worker `env.DB.batch()` binding and request/session runtime after the package-managed Worker build is available; only then expose authenticated Worker routes.
-- [ ] Add resource-level parent-child and teacher-assignment scope checks; role permission alone is not sufficient to read a student or class record.
+- [x] Add fail-closed resource-scope helpers and tests for teacher assignments (school/session/class/arm/subject) and verified parent-child published-result access.
+- [ ] Wire resource-scope helpers into authenticated Worker routes after Better Auth/session validation; each assignment and parent link must be loaded from D1 on the server.
 - Implement authentication, profiles, school and membership model.
 - Add migrations, synthetic seed data, automated tests and audit infrastructure.
 - [x] Document the D1 backup/restore runbook and verify the dedicated R2 bucket is currently empty; the completed export could not be retrieved from this restricted execution environment.
