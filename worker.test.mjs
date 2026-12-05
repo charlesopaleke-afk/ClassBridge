@@ -1,0 +1,64 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker from "./worker.js";
+
+function request(path = "/", method = "GET") {
+  return new Request(`https://classbridge-api.example.com${path}`, { method });
+}
+
+function mockEnv({ fail = false } = {}) {
+  return {
+    DB: {
+      prepare(sql) {
+        assert.match(sql, /schema_migrations/);
+        return {
+          async first() {
+            if (fail) throw new Error("sensitive database error detail");
+            return { table_count: 26, schema_version: "0003" };
+          }
+        };
+      }
+    }
+  };
+}
+
+test("root exposes only public service metadata", async () => {
+  const response = await worker.fetch(request("/"), mockEnv());
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.name, "ClassBridge");
+  assert.equal(body.endpoints.health, "/health");
+  assert.equal(JSON.stringify(body).includes("secret"), false);
+});
+
+test("health reports schema metadata without exposing credentials", async () => {
+  const response = await worker.fetch(request("/health"), mockEnv());
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.database.status, "connected");
+  assert.equal(body.database.schema_version, "0003");
+  assert.equal(body.authentication, "not-configured");
+  assert.equal(JSON.stringify(body).includes("sensitive"), false);
+});
+
+test("health fails closed and does not leak database exception details", async () => {
+  const response = await worker.fetch(request("/health"), mockEnv({ fail: true }));
+  const body = await response.json();
+  assert.equal(response.status, 503);
+  assert.deepEqual(body.database, { status: "unavailable" });
+  assert.equal(JSON.stringify(body).includes("sensitive"), false);
+});
+
+test("unknown paths return a JSON 404", async () => {
+  const response = await worker.fetch(request("/api/private"));
+  assert.equal(response.status, 404);
+  assert.deepEqual(await response.json(), { error: "not_found" });
+});
+
+test("state-changing methods are not enabled before authentication exists", async () => {
+  for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+    const response = await worker.fetch(request("/api/students", method), mockEnv());
+    assert.equal(response.status, 405);
+    assert.deepEqual(await response.json(), { error: "method_not_allowed" });
+  }
+});
