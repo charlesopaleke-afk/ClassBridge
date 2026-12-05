@@ -43,12 +43,14 @@ Keep SQL migration files at the repository root:
 - `0002_assessments_and_results.sql`
 - `0003_result_integrity_guards.sql`
 - `0004_publication_version_guard.sql`
-- Future migrations continue as `0005_...sql`, etc.
-
+- `0005_score_edit_stage_guard.sql`
+- `0006_auth_identity_links.sql`
+- `0007_school_invitations.sql`
+- `0008_invitation_acceptance_guard.sql`
+- Future migrations continue with the next unused numeric prefix.
 Each migration must be reviewed, committed to GitHub before application, and record its version in `schema_migrations`. Never silently edit a migration already applied to a shared database; add a new migration instead.
 
-The initial migration `0001_initial.sql`, assessment/results migration `0002_assessments_and_results.sql`, and result integrity migration `0003_result_integrity_guards.sql` were applied to `classbridge-db` on 2026-12-05. All three versions are recorded in `schema_migrations`. Migration `0004_publication_version_guard.sql` is committed but NOT yet applied remotely. It adds a database trigger requiring a published-result version row matching the result sheet's school, ID and version number before the sheet can transition to `published`. Its four focused local SQLite tests pass. The migration also blocks direct insertion of a result sheet in the published state. Do not mark it applied until a recoverable backup/rollback plan is confirmed.
-
+Migrations `0001_initial.sql`, `0002_assessments_and_results.sql` and `0003_result_integrity_guards.sql` are applied to `classbridge-db` and recorded in `schema_migrations`. Migrations 0004–0008 are committed but NOT applied remotely. They add publication-version enforcement, score edit-stage guards, auth identity mapping, school invitations and guarded one-time invitation acceptance. Do not apply any pending migration until an encrypted backup has been retained in R2 and a separate D1 restore has passed.
 For a fresh database, review the SQL and execute the migrations in numeric order with Wrangler from the repository root:
 
 ```sh
@@ -102,8 +104,7 @@ Do not release if any privileged credential appears in the client bundle. Revoke
 
 ## Backup status
 
-The R2 bucket exists and is bound to the Worker. A read-only listing on 2026-12-05 found no objects in `classbridge-backups`. A Cloudflare D1 export job completed on that date, but its temporary signed download was not retrieved into the project environment or retained in the dedicated R2 bucket. This is not a recoverable backup. Encryption, durable upload, retention, verification and restore automation remain unimplemented.
+The R2 bucket exists and is bound to the Worker. A live read-only listing on 2026-12-05 found no objects in `classbridge-backups`. A D1 export job completed, but the temporary signed download could not be retrieved in this execution environment because external R2 DNS resolution is unavailable. The SQL export was not retained and is not a recoverable backup. `backup.mjs` now implements AES-256-GCM encrypted upload, read-back verification and isolated restore checks; it still needs a configured key, a working local Wrangler/API environment and a successful restore run.
 
-Follow [BACKUP_RUNBOOK.md](BACKUP_RUNBOOK.md) to create, verify, retain and restore an encrypted archive. Do not apply migration 0004 until a durable backup has passed an isolated restore test.
-
+Follow [BACKUP_RUNBOOK.md](BACKUP_RUNBOOK.md) and run `npm run backup:create` to create and verify an archive. Do not apply migrations 0004–0008 until a durable backup has passed an isolated restore test.
 Google Drive integration is deferred.
