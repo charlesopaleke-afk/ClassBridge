@@ -8,7 +8,8 @@ const migrationFiles = [
   '0002_assessments_and_results.sql',
   '0003_result_integrity_guards.sql',
   '0004_publication_version_guard.sql',
-  '0005_score_edit_stage_guard.sql'
+  '0005_score_edit_stage_guard.sql',
+  '0006_auth_identity_links.sql'
 ];
 
 function applyMigrations() {
@@ -29,7 +30,8 @@ test('the complete migration chain applies cleanly in order', () => {
     '0002_assessments_and_results',
     '0003_result_integrity_guards',
     '0004_publication_version_guard',
-    '0005_score_edit_stage_guard'
+    '0005_score_edit_stage_guard',
+    '0006_auth_identity_links'
   ]);
   assert.equal(db.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);
   assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
@@ -37,18 +39,30 @@ test('the complete migration chain applies cleanly in order', () => {
   db.close();
 });
 
-test('the complete schema contains the expected core academic and audit tables', () => {
+test('the complete schema contains the expected academic, audit and identity tables', () => {
   const db = applyMigrations();
   const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(row => row.name));
   for (const name of [
-    'schools', 'profiles', 'school_memberships', 'academic_sessions', 'academic_terms',
-    'school_levels', 'classes', 'class_arms', 'subjects', 'students', 'student_enrolments',
-    'staff', 'teacher_assignments', 'parent_student_links', 'audit_logs',
-    'grading_schemes', 'grade_bands', 'assessment_templates', 'assessment_components',
-    'result_sheets', 'student_scores', 'result_summaries', 'published_result_versions', 'result_events'
+    'schools', 'profiles', 'auth_identity_links', 'school_memberships',
+    'academic_sessions', 'academic_terms', 'school_levels', 'classes',
+    'class_arms', 'subjects', 'students', 'student_enrolments', 'staff',
+    'teacher_assignments', 'parent_student_links', 'audit_logs',
+    'grading_schemes', 'grade_bands', 'assessment_templates',
+    'assessment_components', 'result_sheets', 'student_scores',
+    'result_summaries', 'published_result_versions', 'result_events'
   ]) {
     assert.ok(tables.has(name), `missing expected table: ${name}`);
   }
+  db.close();
+});
+
+test('auth identity links enforce one-to-one identity mapping and valid profiles', () => {
+  const db = applyMigrations();
+  db.exec("INSERT INTO profiles (id,display_name,created_at,updated_at) VALUES ('p','Profile','now','now')");
+  db.prepare("INSERT INTO auth_identity_links (id,auth_user_id,profile_id,created_at) VALUES (?,?,?,?)").run('l1','auth-1','p','now');
+  assert.throws(() => db.prepare("INSERT INTO auth_identity_links (id,auth_user_id,profile_id,created_at) VALUES (?,?,?,?)").run('l2','auth-1','p2','now'), /UNIQUE constraint failed/);
+  assert.throws(() => db.prepare("INSERT INTO auth_identity_links (id,auth_user_id,profile_id,created_at) VALUES (?,?,?,?)").run('l3','auth-2','p','now'), /UNIQUE constraint failed/);
+  assert.throws(() => db.prepare("INSERT INTO auth_identity_links (id,auth_user_id,profile_id,created_at) VALUES (?,?,?,?)").run('l4','auth-3','missing','now'), /FOREIGN KEY constraint failed/);
   db.close();
 });
 
