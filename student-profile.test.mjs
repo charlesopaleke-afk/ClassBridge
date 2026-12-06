@@ -38,3 +38,16 @@ test("student attendance profile clearly identifies demo-only records", () => {
   assert.match(css, /\.profile-attendance-summary/);
   assert.match(css, /\.attendance-profile-table/);
 });
+
+test("student register includes attendance rate and low-attendance drill-down filters", () => {
+  for (const marker of ["studentAttendanceFilter", "below-75", "below-90", "no-records", "studentAttendanceSummary(student.id)", "attendance.rate < 75"]) {
+    assert.ok(app.includes(marker), `Missing register attendance drill-down: ${marker}`);
+  }
+  assert.match(app, /<th>Attendance<\/th>/);
+  assert.match(app, /studentAttendanceFilter = event\.target\.value/);
+});
+
+test("attendance filter resets with the other student register filters", () => {
+  assert.match(app, /studentAttendanceFilter = "all"/);
+  assert.match(css, /student-attendance-indicator/);
+});
