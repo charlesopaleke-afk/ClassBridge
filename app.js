@@ -78,6 +78,45 @@ function renderStudentRows() {
 }
 
 function openStudentDialog() {
+  const promotionDialog = document.getElementById("promotionDialog");
+  const promotionSource = document.getElementById("promotionSource");
+  const promotionTarget = document.getElementById("promotionTarget");
+  const promotionPreview = document.getElementById("promotionPreview");
+  const promotionButton = document.getElementById("confirmPromotion");
+  const promotionError = document.getElementById("promotionError");
+  function updatePromotionPreview() {
+    const source = promotionSource.value, target = promotionTarget.value;
+    const eligible = students.filter(student => student.className === source && student.status === "active");
+    promotionPreview.textContent = source ? `${eligible.length} active learner(s) eligible to move from ${source} to ${target || "the selected next class"}.` : "Choose a current class to preview eligible active learners.";
+    promotionButton.disabled = !source || !target || source === target || eligible.length === 0;
+    promotionError.hidden = true;
+  }
+  document.getElementById("openPromotionButton").addEventListener("click", () => {
+    document.getElementById("promotionForm").reset();
+    promotionButton.disabled = true;
+    promotionPreview.textContent = "Choose a current class to preview eligible active learners.";
+    promotionError.hidden = true;
+    promotionDialog.showModal();
+  });
+  document.getElementById("closePromotionDialog").addEventListener("click", () => promotionDialog.close());
+  document.getElementById("cancelPromotion").addEventListener("click", () => promotionDialog.close());
+  promotionSource.addEventListener("change", updatePromotionPreview);
+  promotionTarget.addEventListener("change", updatePromotionPreview);
+  document.getElementById("promotionForm").addEventListener("submit", event => {
+    event.preventDefault();
+    const source = promotionSource.value, target = promotionTarget.value;
+    const eligible = students.filter(student => student.className === source && student.status === "active");
+    if (!source || !target || source === target || eligible.length === 0) {
+      promotionError.textContent = "Choose two different classes and ensure the current class has active learners.";
+      promotionError.hidden = false;
+      return;
+    }
+    if (!window.confirm(`Promote ${eligible.length} active learner(s) from ${source} to ${target}? This changes their class placement in this demo session.`)) return;
+    eligible.forEach(student => { student.className = target; });
+    promotionDialog.close();
+    renderStudentRows();
+    notify(`${eligible.length} learner(s) moved to ${target} in this demo session only.`);
+  });
   const profileDialog = document.getElementById("studentProfileDialog");
   document.getElementById("closeProfileDialog").addEventListener("click", () => profileDialog.close());
   document.getElementById("closeProfileDialogBottom").addEventListener("click", () => profileDialog.close());
@@ -104,7 +143,7 @@ function renderStudents() {
   pageContent.innerHTML = `
     <div class="page-heading">
       <div><p class="eyebrow">GREENFIELD SCHOOL · DEMO WORKSPACE</p><h1>Students</h1><p class="subheading">Manage learner profiles, admission details and class placement.</p></div>
-      <button class="primary-button" id="addStudentButton">＋ <span>Register student</span></button>
+      <div class="student-page-actions"><button class="secondary-button" id="openPromotionButton" type="button">⇧ Promote learners</button><button class="primary-button" id="addStudentButton">＋ <span>Register student</span></button></div>
     </div>
     <div class="notice"><span class="notice-symbol">i</span><span><strong>Demo workspace</strong> — these are synthetic records. New entries stay in this browser session only; nothing is saved to ClassBridge D1 or a live school account.</span></div>
     <div class="student-summary-grid">
@@ -137,6 +176,19 @@ function renderStudents() {
         <p class="form-note">Parent or guardian access is set up separately through a verified invitation. Do not enter another person's contact details in this form.</p>
         <p class="form-error" id="studentFormError" role="alert" hidden></p>
         <div class="dialog-actions"><button type="button" class="secondary-button" id="cancelStudentDialog">Cancel</button><button type="submit" class="primary-button">Add student</button></div>
+      </form>
+    </dialog>
+    <dialog class="student-dialog" id="promotionDialog" aria-labelledby="promotionTitle">
+      <form class="student-form" id="promotionForm">
+        <div class="dialog-heading"><div><p class="eyebrow">ACADEMIC PROGRESSION</p><h2 id="promotionTitle">Promote learners</h2><p>Move active learners from one class to another.</p></div><button type="button" class="dialog-close" id="closePromotionDialog" aria-label="Close promotion">×</button></div>
+        <div class="form-grid">
+          <label class="form-field"><span>Current class</span><select id="promotionSource" required><option value="">Choose current class</option>${classOptions.map(name => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}</select></label>
+          <label class="form-field"><span>Next class</span><select id="promotionTarget" required><option value="">Choose next class</option>${classOptions.map(name => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}</select></label>
+        </div>
+        <div class="promotion-preview" id="promotionPreview" aria-live="polite">Choose a current class to preview eligible active learners.</div>
+        <p class="form-note">Only active learners are included. This demo updates class placement in this browser session only; no permanent academic history is created and D1 is not updated.</p>
+        <p class="form-error" id="promotionError" role="alert" hidden></p>
+        <div class="dialog-actions"><button type="button" class="secondary-button" id="cancelPromotion">Cancel</button><button type="submit" class="primary-button" id="confirmPromotion" disabled>Promote learners</button></div>
       </form>
     </dialog>
     <dialog class="student-dialog" id="studentProfileDialog" aria-labelledby="profileName">
