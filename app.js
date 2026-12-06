@@ -608,6 +608,64 @@ function renderReports(){const classes=demoClasses.filter(c=>demoAssignments.som
 ["reportSession","reportTerm","reportClass"].forEach(id=>document.getElementById(id).value=reportScope[id==="reportSession"?"session":id==="reportTerm"?"term":"classId"]);document.getElementById("reportAbsencePolicy").value=reportPolicy.absencePolicy;document.getElementById("reportExemptionPolicy").value=reportPolicy.exemptionPolicy;renderReportRows();
 const refresh=()=>{reportScope={session:document.getElementById("reportSession").value,term:document.getElementById("reportTerm").value,classId:document.getElementById("reportClass").value};renderReports();};["reportSession","reportTerm","reportClass"].forEach(id=>document.getElementById(id).addEventListener("change",refresh));
 document.getElementById("applyReportPolicy").addEventListener("click",()=>{const bands=document.getElementById("reportGradeBands").value.split("\n").map(x=>x.trim()).filter(Boolean).map(line=>{const p=line.split("|");return{grade:p[0],min:Number(p[1]),remark:p.slice(2).join("|").trim()};}),checked=validateGradeBands(bands),error=document.getElementById("reportPolicyError");if(!checked.valid){error.textContent=checked.error;error.hidden=false;return;}reportPolicy={bands:checked.bands,absencePolicy:document.getElementById("reportAbsencePolicy").value,exemptionPolicy:document.getElementById("reportExemptionPolicy").value};error.hidden=true;renderReportRows();notify("Illustrative calculation policy applied in this session.");});document.getElementById("printReports").addEventListener("click",()=>window.print());}
+
+let schoolSettingsDraft = {
+  name: "Greenfield School", shortName: "GS", email: "", phone: "", address: "",
+  levels: ["Nursery", "Primary", "JSS", "SSS"],
+  session: "2026/2027", terms: ["First term", "Second term", "Third term"]
+};
+
+function renderSchoolSettings() {
+  pageContent.innerHTML = \`
+    <div class="page-heading">
+      <div><p class="eyebrow">GREENFIELD SCHOOL · DEMO WORKSPACE</p><h1>School settings</h1><p class="subheading">Set up your school's identity and academic calendar.</p></div>
+      <button class="primary-button" id="saveSchoolSettings">Save changes</button>
+    </div>
+    <div class="notice"><span class="notice-symbol">i</span><span><strong>Preview only</strong> — changes are held in this browser session. They are not saved to D1 or a live school account.</span></div>
+    <form id="schoolSettingsForm" class="settings-layout">
+      <section class="panel settings-panel">
+        <div class="panel-heading"><div><h2>School profile</h2><p>Basic details displayed across the school workspace.</p></div></div>
+        <div class="settings-form-grid">
+          <label class="form-field"><span>School name <b>*</b></span><input name="name" required maxlength="120" value="\${escapeHTML(schoolSettingsDraft.name)}"></label>
+          <label class="form-field"><span>Short name / initials</span><input name="shortName" maxlength="12" value="\${escapeHTML(schoolSettingsDraft.shortName)}"></label>
+          <label class="form-field"><span>Official email</span><input name="email" type="email" maxlength="160" value="\${escapeHTML(schoolSettingsDraft.email)}" placeholder="school@example.com"></label>
+          <label class="form-field"><span>Phone number</span><input name="phone" type="tel" maxlength="32" value="\${escapeHTML(schoolSettingsDraft.phone)}" placeholder="+234..."></label>
+          <label class="form-field settings-wide"><span>School address</span><textarea name="address" rows="3" maxlength="500" placeholder="Enter the school's address">\${escapeHTML(schoolSettingsDraft.address)}</textarea></label>
+        </div>
+      </section>
+      <section class="panel settings-panel">
+        <div class="panel-heading"><div><h2>School levels</h2><p>Select the levels offered by this school.</p></div></div>
+        <div class="settings-levels">\${["Nursery","Primary","JSS","SSS"].map(level => \`<label class="settings-check"><input type="checkbox" name="levels" value="\${level}" \${schoolSettingsDraft.levels.includes(level) ? "checked" : ""}><span>\${level === "JSS" ? "Junior secondary (JSS)" : level === "SSS" ? "Senior secondary (SSS)" : level}</span></label>\`).join("")}</div>
+      </section>
+      <section class="panel settings-panel">
+        <div class="panel-heading"><div><h2>Academic calendar</h2><p>Choose the current session and the terms used by your school.</p></div></div>
+        <div class="settings-form-grid">
+          <label class="form-field"><span>Current academic session</span><select name="session">\${["2026/2027","2027/2028","2025/2026","2024/2025"].map(value => \`<option \${schoolSettingsDraft.session === value ? "selected" : ""}>\${value}</option>\`).join("")}</select></label>
+        </div>
+        <div class="settings-levels">\${["First term","Second term","Third term"].map(term => \`<label class="settings-check"><input type="checkbox" name="terms" value="\${term}" \${schoolSettingsDraft.terms.includes(term) ? "checked" : ""}><span>\${term}</span></label>\`).join("")}</div>
+      </section>
+    </form>
+    <footer class="page-footer"><span>© 2026 ClassBridge</span><span>Built for better school administration <b>•</b> Nigeria</span></footer>\`;
+  const form = document.getElementById("schoolSettingsForm");
+  document.getElementById("saveSchoolSettings").addEventListener("click", () => {
+    if (!form.reportValidity()) return;
+    const data = new FormData(form);
+    const levels = data.getAll("levels"), terms = data.getAll("terms");
+    if (!levels.length || !terms.length) {
+      notify("Select at least one school level and one academic term.");
+      return;
+    }
+    schoolSettingsDraft = {
+      name: String(data.get("name")).trim(), shortName: String(data.get("shortName")).trim(),
+      email: String(data.get("email")).trim(), phone: String(data.get("phone")).trim(),
+      address: String(data.get("address")).trim(), levels, terms, session: String(data.get("session"))
+    };
+    document.querySelector(".school-name strong").textContent = schoolSettingsDraft.name;
+    document.querySelector(".school-avatar").textContent = schoolSettingsDraft.shortName || "SC";
+    notify("School settings updated in this demo session only.");
+  });
+}
+
 function showPage(page) {
   if (page === "overview") {
     window.location.hash = "";
@@ -618,7 +676,7 @@ function showPage(page) {
     button.classList.toggle("active", button.dataset.page === page);
   });
   sidebar.classList.remove("open");
-  if (page === "students") {
+  if (page === "settings") {\n    breadcrumbPage.textContent = "School settings";\n    renderSchoolSettings();\n    window.location.hash = page;\n    return;\n  }\n  if (page === "students") {
     breadcrumbPage.textContent = "Students";
     renderStudents();
     window.location.hash = page;
