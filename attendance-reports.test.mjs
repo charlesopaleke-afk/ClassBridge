@@ -35,3 +35,9 @@ test("attendance report adapts to mobile screens", () => {
   assert.ok(css.includes("@media(max-width:700px){.attendance-report-filters"));
   assert.ok(css.includes(".attendance-report-summary{grid-template-columns:1fr 1fr}"));
 });
+
+test("attendance reports show daily trend rows and export filtered CSV", () => {
+  for (const marker of ["attendanceReportDailyRows", "Daily attendance trend", "exportAttendanceReport", "classbridge-attendance-report.csv", "text/csv;charset=utf-8"]) {
+    assert.ok(js.includes(marker), `Missing daily trend/export feature: ${marker}`);
+  }
+});
