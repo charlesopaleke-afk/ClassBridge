@@ -437,6 +437,17 @@ function renderAttendance() {
     const status = savedByStudent.get(s.id);
     if(status) counts[status]++; else counts.unmarked++;
   });
+  const responsibleClass = demoClasses.find(c => `${c.name} ${c.arm}` === attendanceClass);
+  const historyByDate = new Map();
+  attendanceRecords.filter(r => r.className === attendanceClass).forEach(record => {
+    if (!historyByDate.has(record.date)) historyByDate.set(record.date, []);
+    historyByDate.get(record.date).push(record);
+  });
+  const historyRows = [...historyByDate.entries()].sort((a,b)=>b[0].localeCompare(a[0])).map(([date, records]) => {
+    const total = records.length;
+    const count = status => records.filter(record => record.status === status).length;
+    return `<tr><td><strong>${escapeHTML(new Date(date + "T00:00:00").toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}))}</strong></td><td>${total}</td><td>${count("present")}</td><td>${count("absent")}</td><td>${count("late")}</td><td>${count("excused")}</td><td>${total ? Math.round(count("present")/total*100) : 0}%</td></tr>`;
+  }).join("");
   const rows = learners.map(s=>{
     const selected = attendanceDraft[s.id] || savedByStudent.get(s.id) || "";
     return `<tr><td><div class="student-identity"><span class="student-avatar">${escapeHTML((s.first[0]+s.last[0]).toUpperCase())}</span><span><strong>${escapeHTML(s.first)} ${escapeHTML(s.last)}</strong><small>${escapeHTML(s.admission)}</small></span></div></td><td><span class="attendance-class-label">${escapeHTML(s.className)}</span></td><td><select class="attendance-status-select" data-attendance-student="${escapeHTML(s.id)}" aria-label="Attendance status for ${escapeHTML(s.first)} ${escapeHTML(s.last)}"><option value="">Not marked</option><option value="present" ${selected==="present"?"selected":""}>Present</option><option value="absent" ${selected==="absent"?"selected":""}>Absent</option><option value="late" ${selected==="late"?"selected":""}>Late</option><option value="excused" ${selected==="excused"?"selected":""}>Excused</option></select></td></tr>`;
@@ -451,10 +462,12 @@ function renderAttendance() {
       <article class="student-summary-card"><span>Absent / late</span><strong id="attendanceAbsentLate">${counts.absent+counts.late}</strong><small>${counts.absent} absent · ${counts.late} late</small></article>
       <article class="student-summary-card"><span>Excused / unmarked</span><strong id="attendanceExcused">${counts.excused+counts.unmarked}</strong><small>${counts.excused} excused · ${counts.unmarked} unmarked</small></article>
     </div>
+    <section class="panel attendance-responsibility"><div><span class="attendance-responsibility-icon">♧</span><span><strong>Class attendance responsibility</strong><small>${escapeHTML(responsibleClass?.teacher || "No class teacher assigned")}</small></span></div><span class="attendance-responsibility-note">Assigned class teacher</span></section>
     <section class="panel student-register-panel attendance-panel"><div class="student-register-heading"><div><h2>Daily class register</h2><p id="attendanceRegisterCount">${saved.length} of ${learners.length} saved for this date</p></div><span class="updated-label"><span></span> ${escapeHTML(attendanceDate)}</span></div>
       <div class="table-scroll"><table class="student-table attendance-table"><thead><tr><th>Learner</th><th>Class / arm</th><th>Attendance status</th></tr></thead><tbody id="attendanceRows">${rows || '<tr><td colspan="3">No active learners are enrolled in this class.</td></tr>'}</tbody></table></div>
       <div class="attendance-footer"><span id="attendanceFeedback" role="status">Select a status for each learner, then save the register.</span><span>One record per learner per date</span></div>
     </section>
+    <section class="panel attendance-history-panel"><div class="student-register-heading"><div><h2>Attendance history</h2><p>Saved daily summaries for this class in the current demo session</p></div><span class="updated-label"><span></span> ${historyByDate.size} day(s)</span></div><div class="table-scroll"><table class="student-table attendance-history-table"><thead><tr><th>Date</th><th>Marked</th><th>Present</th><th>Absent</th><th>Late</th><th>Excused</th><th>Present rate</th></tr></thead><tbody>${historyRows || '<tr><td colspan="7" class="attendance-history-empty">No saved attendance history for this class yet.</td></tr>'}</tbody></table></div></section>
     <footer class="page-footer"><span>© 2026 ClassBridge</span><span>Built for better school administration <b>•</b> Nigeria</span></footer>`;
   const refreshSummary = () => {
     const statuses = {};
