@@ -103,7 +103,7 @@ function renderStudentRows() {
   }
   body.innerHTML = visible.map(student => `
     <tr class="${selectedStudentIds.has(student.id) ? "student-row-selected" : ""}">
-      <td><div class="student-identity"><input class="student-select-checkbox" type="checkbox" data-select-student-id="${escapeHTML(student.id)}" aria-label="Select ${escapeHTML(studentName(student))}" ${selectedStudentIds.has(student.id) ? "checked" : ""}><span class="student-avatar"><span class="student-avatar">${escapeHTML(studentInitials(student))}</span><span><strong>${escapeHTML(studentName(student))}</strong><small>${escapeHTML(student.admission)}</small></span></div></td>
+      <td><div class="student-identity"><input class="student-select-checkbox" type="checkbox" data-select-student-id="${escapeHTML(student.id)}" aria-label="Select ${escapeHTML(studentName(student))}" ${selectedStudentIds.has(student.id) ? "checked" : ""}><span class="student-avatar">${escapeHTML(studentInitials(student))}</span><span><strong>${escapeHTML(studentName(student))}</strong><small>${escapeHTML(student.admission)}</small></span></div></td>
       <td>${escapeHTML(student.className)}</td>
       <td><span class="status-pill status-${escapeHTML(student.status)}">${escapeHTML(statusLabel(student.status))}</span></td>
       <td>${student.dob ? escapeHTML(new Date(student.dob + "T00:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })) : "—"}</td>
@@ -169,8 +169,10 @@ function openStudentDialog() {
   });
   const dialog = document.getElementById("studentDialog");
   document.getElementById("studentForm").reset();
-  const nextNumber = String(241 + students.length).padStart(4, "0");
+  const usedNumbers = students.map(student => /^GS-2026-(\\d+)$/i.exec(student.admission)?.[1]).filter(Boolean).map(Number);
+  const nextNumber = String(Math.max(240, ...usedNumbers) + 1).padStart(4, "0");
   document.getElementById("admissionNumber").value = `GS-2026-${nextNumber}`;
+  document.getElementById("studentFormError").hidden = true;
   dialog.showModal();
   document.getElementById("firstName").focus();
 }
@@ -314,31 +316,51 @@ function renderStudents() {
     event.preventDefault();
     const form = event.currentTarget;
     if (!form.reportValidity()) return;
-    const admission = document.getElementById("admissionNumber").value.trim();
+    const admissionInput = document.getElementById("admissionNumber");
+    const admission = admissionInput.value.trim().toUpperCase();
+    admissionInput.value = admission;
     const error = document.getElementById("studentFormError");
-    if (students.some(item => item.admission.toLowerCase() === admission.toLowerCase())) {
-      error.textContent = "That admission number is already in use in this demo register.";
+    const first = document.getElementById("firstName").value.trim();
+    const middle = document.getElementById("middleName").value.trim();
+    const last = document.getElementById("lastName").value.trim();
+    const className = document.getElementById("studentClass").value;
+    const dob = document.getElementById("dateOfBirth").value;
+    if (!first || !last || !admission || !className) {
+      error.textContent = "Complete the first name, last name, admission number and class fields.";
       error.hidden = false;
-      document.getElementById("admissionNumber").focus();
       return;
     }
-    const first = document.getElementById("firstName").value.trim();
-    const last = document.getElementById("lastName").value.trim();
-    if (!first || !last || !admission) {
-      error.textContent = "Please complete all required fields.";
+    if (!/^[A-Z0-9]+(?:-[A-Z0-9]+)*$/.test(admission)) {
+      error.textContent = "Use letters and numbers in the admission number, with hyphens between sections (for example GS-2026-0249).";
       error.hidden = false;
+      admissionInput.focus();
+      return;
+    }
+    if (students.some(item => item.admission.trim().toUpperCase() === admission)) {
+      error.textContent = "That admission number is already in use in this demo register.";
+      error.hidden = false;
+      admissionInput.focus();
+      admissionInput.select();
+      return;
+    }
+    if (dob && (!/^\\d{4}-\\d{2}-\\d{2}$/.test(dob) || Number.isNaN(Date.parse(dob)) || dob > new Date().toISOString().slice(0, 10))) {
+      error.textContent = "Enter a valid date of birth that is not in the future.";
+      error.hidden = false;
+      document.getElementById("dateOfBirth").focus();
       return;
     }
     students.unshift({
       id: `demo-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,
       admission,
       first,
-      middle: document.getElementById("middleName").value.trim(),
+      middle,
       last,
-      className: document.getElementById("studentClass").value,
+      className,
       status: "active",
-      dob: document.getElementById("dateOfBirth").value
+      dob
     });
+    form.reset();
+    error.hidden = true;
     dialog.close();
     document.getElementById("totalStudentCount").textContent = students.length;
     renderStudentRows();
