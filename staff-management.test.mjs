@@ -51,3 +51,15 @@ test("teaching staff can only be assigned to a class-subject pair configured for
   assert.ok(js.includes("demoAssignments.some(a=>a.session===academicSession && a.classId===classId && a.subjectId===subjectId)"));
   assert.ok(js.includes("Choose a class and subject already assigned for the current academic session."));
 });
+
+test("staff directory exposes activate and deactivate actions", () => {
+  assert.ok(js.includes('data-staff-status="${escapeHTML(person.id)}"'));
+  assert.ok(js.includes('person.status=person.status==="active"?"inactive":"active"'));
+  assert.ok(js.includes("Staff member activated in this demo session."));
+  assert.ok(js.includes("Staff member deactivated in this demo session."));
+  assert.ok(js.includes("<th>Action</th>"));
+});
+
+test("staff status actions have visible responsive-friendly styling", () => {
+  assert.ok(css.includes(".staff-table .row-action"));
+});
