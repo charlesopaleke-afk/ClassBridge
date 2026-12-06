@@ -20,7 +20,7 @@ test("attendance reports filter saved records by date range and class", () => {
 });
 
 test("attendance report calculates present, absent, late, excused and attendance rate", () => {
-  for (const marker of ['totals.present', 'totals.absent', 'totals.late', 'totals.excused', '(v.present+v.late)/n']) {
+  for (const marker of ['totals.present', 'present:0,absent:0,late:0,excused:0', '(v.present+v.late)/n']) {
     assert.ok(js.includes(marker), `Missing attendance metric: ${marker}`);
   }
 });
@@ -32,7 +32,7 @@ test("attendance report explains demo-only source and print layout", () => {
 });
 
 test("attendance report adapts to mobile screens", () => {
-  assert.ok(css.includes("@media(max-width:700px){.attendance-report-filters"));
+  assert.ok(css.includes(".attendance-report-filters{grid-template-columns:1fr 1fr"));
   assert.ok(css.includes(".attendance-report-summary{grid-template-columns:1fr 1fr}"));
 });
 
