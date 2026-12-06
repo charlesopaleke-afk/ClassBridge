@@ -26,6 +26,7 @@ let students = [
   { id: "s8", admission: "GS-2026-0248", first: "Fatima", middle: "Aisha", last: "Yusuf", className: "Primary 1 A", status: "graduated", dob: "2018-12-05" }
 ];
 let studentFilter = { query: "", className: "all", status: "all" };
+const selectedStudentIds = new Set();
 
 function notify(message) {
   toast.textContent = message;
@@ -89,9 +90,20 @@ function renderStudentRows() {
   const empty = document.getElementById("studentEmpty");
   if (!body) return;
   count.textContent = `Showing ${visible.length} of ${students.length} demo records`;
+  const selectionBar = document.getElementById("studentBulkActions");
+  const selectedCount = document.getElementById("selectedStudentCount");
+  const selectAll = document.getElementById("selectAllVisibleStudents");
+  const visibleSelected = visible.filter(student => selectedStudentIds.has(student.id)).length;
+  if (selectionBar) selectionBar.hidden = selectedStudentIds.size === 0;
+  if (selectedCount) selectedCount.textContent = `${selectedStudentIds.size} selected`;
+  if (selectAll) {
+    selectAll.checked = visible.length > 0 && visibleSelected === visible.length;
+    selectAll.indeterminate = visibleSelected > 0 && visibleSelected < visible.length;
+    selectAll.disabled = visible.length === 0;
+  }
   body.innerHTML = visible.map(student => `
-    <tr>
-      <td><div class="student-identity"><span class="student-avatar">${escapeHTML(studentInitials(student))}</span><span><strong>${escapeHTML(studentName(student))}</strong><small>${escapeHTML(student.admission)}</small></span></div></td>
+    <tr class="${selectedStudentIds.has(student.id) ? "student-row-selected" : ""}">
+      <td><div class="student-identity"><input class="student-select-checkbox" type="checkbox" data-select-student-id="${escapeHTML(student.id)}" aria-label="Select ${escapeHTML(studentName(student))}" ${selectedStudentIds.has(student.id) ? "checked" : ""}><span class="student-avatar"><span class="student-avatar">${escapeHTML(studentInitials(student))}</span><span><strong>${escapeHTML(studentName(student))}</strong><small>${escapeHTML(student.admission)}</small></span></div></td>
       <td>${escapeHTML(student.className)}</td>
       <td><span class="status-pill status-${escapeHTML(student.status)}">${escapeHTML(statusLabel(student.status))}</span></td>
       <td>${student.dob ? escapeHTML(new Date(student.dob + "T00:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })) : "—"}</td>
@@ -182,7 +194,8 @@ function renderStudents() {
         <label class="filter-label"><span>Class</span><select id="classFilter"><option value="all">All classes</option>${classOptions.map(name => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}</select></label>
         <label class="filter-label"><span>Status</span><select id="statusFilter"><option value="all">All statuses</option><option value="active">Active</option><option value="withdrawn">Withdrawn</option><option value="graduated">Graduated</option><option value="transferred">Transferred</option><option value="archived">Archived</option></select></label>
       </div>
-      <div class="table-scroll" id="studentTableWrap"><table class="student-table"><thead><tr><th>Student</th><th>Class / arm</th><th>Status</th><th>Date of birth</th><th></th></tr></thead><tbody id="studentRows"></tbody></table></div>
+      <div class="student-bulk-actions" id="studentBulkActions" hidden><span id="selectedStudentCount">0 selected</span><button type="button" class="secondary-button" id="archiveSelectedStudents">Archive selected</button><button type="button" class="text-button" id="clearStudentSelection">Clear selection</button><small>Applies to selected visible records in this demo session.</small></div>
+      <div class="table-scroll" id="studentTableWrap"><table class="student-table"><thead><tr><th><input id="selectAllVisibleStudents" type="checkbox" aria-label="Select all visible students"></th><th>Student</th><th>Class / arm</th><th>Status</th><th>Date of birth</th><th></th></tr></thead><tbody id="studentRows"></tbody></table></div>
       <div class="student-empty" id="studentEmpty" hidden><span>⌕</span><strong>No matching students</strong><p>Try another search term or clear your filters.</p><button type="button" class="text-button" id="clearStudentFilters">Clear filters</button></div>
     </section>
     <footer class="page-footer"><span>© 2026 ClassBridge</span><span>Built for better school administration <b>•</b> Nigeria</span></footer>
@@ -227,23 +240,55 @@ function renderStudents() {
   document.getElementById("addStudentButton").addEventListener("click", openStudentDialog);
   document.getElementById("exportStudentsButton").addEventListener("click", exportVisibleStudents);
   document.getElementById("studentSearch").addEventListener("input", event => {
+    selectedStudentIds.clear();
     studentFilter.query = event.target.value;
     renderStudentRows();
   });
   document.getElementById("classFilter").addEventListener("change", event => {
+    selectedStudentIds.clear();
     studentFilter.className = event.target.value;
     renderStudentRows();
   });
   document.getElementById("statusFilter").addEventListener("change", event => {
+    selectedStudentIds.clear();
     studentFilter.status = event.target.value;
     renderStudentRows();
   });
   document.getElementById("clearStudentFilters").addEventListener("click", () => {
+    selectedStudentIds.clear();
     studentFilter = { query: "", className: "all", status: "all" };
     document.getElementById("studentSearch").value = "";
     document.getElementById("classFilter").value = "all";
     document.getElementById("statusFilter").value = "all";
     renderStudentRows();
+  });
+  document.getElementById("selectAllVisibleStudents").addEventListener("change", event => {
+    const query = studentFilter.query.trim().toLowerCase();
+    students.filter(student => {
+      const matchesQuery = !query || [studentName(student), student.admission, student.className].join(" ").toLowerCase().includes(query);
+      return matchesQuery && (studentFilter.className === "all" || student.className === studentFilter.className) && (studentFilter.status === "all" || student.status === studentFilter.status);
+    }).forEach(student => event.target.checked ? selectedStudentIds.add(student.id) : selectedStudentIds.delete(student.id));
+    renderStudentRows();
+  });
+  document.getElementById("studentRows").addEventListener("change", event => {
+    const checkbox = event.target.closest("[data-select-student-id]");
+    if (!checkbox) return;
+    if (checkbox.checked) selectedStudentIds.add(checkbox.dataset.selectStudentId);
+    else selectedStudentIds.delete(checkbox.dataset.selectStudentId);
+    renderStudentRows();
+  });
+  document.getElementById("clearStudentSelection").addEventListener("click", () => {
+    selectedStudentIds.clear();
+    renderStudentRows();
+  });
+  document.getElementById("archiveSelectedStudents").addEventListener("click", () => {
+    const selected = students.filter(student => selectedStudentIds.has(student.id));
+    if (!selected.length) return;
+    if (!window.confirm(`Archive ${selected.length} selected student record(s)? This is a demo-session change only and can be reversed from each student profile.`)) return;
+    selected.forEach(student => { student.status = "archived"; });
+    selectedStudentIds.clear();
+    renderStudentRows();
+    notify(`${selected.length} student record(s) archived in this demo session only.`);
   });
   document.getElementById("studentRows").addEventListener("click", event => {
     const button = event.target.closest("[data-student-id]");
