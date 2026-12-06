@@ -113,6 +113,31 @@ function renderStudentRows() {
   document.getElementById("studentTableWrap").hidden = visible.length === 0;
 }
 
+function studentAttendanceSummary(studentId) {
+  const records = attendanceRecords.filter(record => record.studentId === studentId)
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const counts = { present: 0, absent: 0, late: 0, excused: 0 };
+  records.forEach(record => { if (Object.hasOwn(counts, record.status)) counts[record.status]++; });
+  const marked = records.length;
+  return { records, counts, marked, rate: marked ? Math.round((counts.present + counts.late) / marked * 100) : 0 };
+}
+
+function renderStudentAttendanceProfile(studentId) {
+  const summary = studentAttendanceSummary(studentId);
+  document.getElementById("profileAttendanceMarked").textContent = summary.marked;
+  document.getElementById("profileAttendanceRate").textContent = summary.marked ? summary.rate + "%" : "—";
+  document.getElementById("profileAttendancePresent").textContent = summary.counts.present;
+  document.getElementById("profileAttendanceAbsent").textContent = summary.counts.absent;
+  document.getElementById("profileAttendanceLate").textContent = summary.counts.late;
+  document.getElementById("profileAttendanceExcused").textContent = summary.counts.excused;
+  const body = document.getElementById("profileAttendanceRows");
+  body.innerHTML = summary.records.map(record => {
+    const date = new Date(record.date + "T00:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+    const label = record.status.charAt(0).toUpperCase() + record.status.slice(1);
+    return `<tr><td>${escapeHTML(date)}</td><td>${escapeHTML(record.className)}</td><td><span class="attendance-profile-status status-${escapeHTML(record.status)}">${escapeHTML(label)}</span></td></tr>`;
+  }).join("") || '<tr><td colspan="3" class="attendance-profile-empty">No attendance has been recorded for this learner in this demo session.</td></tr>';
+}
+
 function openStudentDialog() {
   const promotionDialog = document.getElementById("promotionDialog");
   const promotionSource = document.getElementById("promotionSource");
@@ -233,6 +258,11 @@ function renderStudents() {
     <dialog class="student-dialog" id="studentProfileDialog" aria-labelledby="profileName">
       <div class="student-form"><div class="dialog-heading"><div><p class="eyebrow">LEARNER PROFILE</p><h2 id="profileName">Student</h2><p id="profileAdmission"></p></div><button type="button" class="dialog-close" id="closeProfileDialog" aria-label="Close profile">×</button></div>
         <div class="student-profile-grid"><div><span>Date of birth</span><strong id="profileDob"></strong></div><div><span>Current class</span><strong id="profileClass"></strong></div><div><span>Enrolment status</span><strong id="profileStatus"></strong></div></div>
+        <section class="profile-attendance-section"><div class="profile-attendance-heading"><div><h3>Attendance overview</h3><p>Recorded entries for this learner</p></div><span class="profile-demo-tag">Demo session</span></div>
+          <div class="profile-attendance-summary"><div><span>Marked days</span><strong id="profileAttendanceMarked">0</strong></div><div><span>Attendance rate</span><strong id="profileAttendanceRate">—</strong></div><div><span>Present</span><strong id="profileAttendancePresent">0</strong></div><div><span>Absent</span><strong id="profileAttendanceAbsent">0</strong></div><div><span>Late</span><strong id="profileAttendanceLate">0</strong></div><div><span>Excused</span><strong id="profileAttendanceExcused">0</strong></div></div>
+          <div class="profile-attendance-history"><h4>Attendance history</h4><div class="table-scroll"><table class="attendance-profile-table"><thead><tr><th>Date</th><th>Class</th><th>Status</th></tr></thead><tbody id="profileAttendanceRows"></tbody></table></div></div>
+          <p class="profile-attendance-note">Attendance rate counts Present and Late as attended. This history is temporary demo-session data and is not saved to ClassBridge D1.</p>
+        </section>
         <div class="student-profile-edit"><label class="form-field"><span>Class / arm</span><select id="profileClassEdit">${classOptions.map(name => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}</select></label><label class="form-field"><span>Status</span><select id="profileStatusEdit"><option value="active">Active</option><option value="withdrawn">Withdrawn</option><option value="graduated">Graduated</option><option value="transferred">Transferred</option><option value="archived">Archived</option></select></label></div>
         <p class="form-note">Changes are stored in this browser session only, not in the school database.</p><div class="dialog-actions"><button type="button" class="secondary-button" id="closeProfileDialogBottom">Close</button><button type="button" class="primary-button" id="saveProfileChanges">Save changes</button></div>
       </div>
@@ -306,6 +336,7 @@ function renderStudents() {
       document.getElementById("profileClassEdit").value = student.className;
       document.getElementById("profileStatusEdit").value = student.status;
       document.getElementById("saveProfileChanges").dataset.studentId = student.id;
+      renderStudentAttendanceProfile(student.id);
       profile.showModal();
     }
   });
