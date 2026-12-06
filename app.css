@@ -120,3 +120,6 @@
 
 /* Class-subject teacher assignment controls */
 .assignment-form{grid-template-columns:repeat(3,minmax(150px,1fr));align-items:end}.assignment-form .form-field{min-width:0}.assignment-form select{max-width:100%}@media(max-width:760px){.assignment-form{grid-template-columns:1fr}.assignment-form>button{width:100%}}
+
+/* Staff directory actions */
+.staff-table th:last-child,.staff-table td:last-child{white-space:nowrap}.staff-table .row-action{border:1px solid #dce7df;border-radius:6px;background:#fff;padding:6px 9px;color:#426653;font:600 10px 'DM Sans',sans-serif;cursor:pointer}.staff-table .row-action:hover{background:#f1f7f2}
