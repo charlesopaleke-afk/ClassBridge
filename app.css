@@ -178,3 +178,14 @@
 .attendance-profile-empty{text-align:center!important;color:#8b978f!important;padding:17px!important}
 .profile-attendance-note{font-size:8px;line-height:1.5;color:#87948b;margin:10px 0 0}
 @media(max-width:520px){.profile-attendance-section{padding:11px}.profile-attendance-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.profile-attendance-heading{align-items:flex-start}}
+
+/* Attendance drill-down in the student register */
+.student-attendance-indicator{display:inline-flex;flex-direction:column;gap:3px;min-width:66px}
+.student-attendance-indicator strong{font:700 11px Manrope,sans-serif;color:#397253}
+.student-attendance-indicator small{font-size:8px;color:#87948b}
+.student-attendance-indicator.is-low strong{color:#a24c3d}
+.student-attendance-indicator.is-watch strong{color:#946a2e}
+.student-attendance-indicator.is-empty strong{color:#8a978e}
+.student-table th:nth-child(4),.student-table td:nth-child(4){min-width:100px}
+.student-filters{grid-template-columns:minmax(180px,2fr) repeat(3,minmax(115px,1fr))}
+@media(max-width:760px){.student-filters{grid-template-columns:1fr 1fr}.student-search{grid-column:1/-1}}
