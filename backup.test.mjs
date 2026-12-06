@@ -30,11 +30,13 @@ test("AES-GCM rejects tampered ciphertext and wrong keys", () => {
   assert.throws(() => decryptBackup(encrypted, randomBytes(32)));
 });
 
-test("backup key parser accepts exactly 32 canonical base64 bytes", () => {
+test("backup key parser accepts exactly 32 bytes in canonical base64 or hexadecimal", () => {
   const key = randomBytes(32);
   assert.deepEqual(parseBackupKey(key.toString("base64")), key);
+  assert.deepEqual(parseBackupKey(key.toString("hex")), key);
   assert.throws(() => parseBackupKey("not-a-key"));
   assert.throws(() => parseBackupKey(randomBytes(16).toString("base64")));
+  assert.throws(() => parseBackupKey(randomBytes(16).toString("hex")));
 });
 
 test("backup object keys are timestamped and restricted to known suffixes", () => {
