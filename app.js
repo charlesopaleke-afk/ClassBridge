@@ -63,8 +63,8 @@ function exportVisibleStudents() {
   const fields = ["Student name", "Admission number", "Class / arm", "Status", "Date of birth"];
   const csvCell = value => '"' + String(value ?? "").replace(/"/g, '""') + '"';
   const rows = visible.map(student => [studentName(student), student.admission, student.className, statusLabel(student.status), student.dob || ""]);
-  const csv = [fields, ...rows].map(row => row.map(csvCell).join(",")).join("\\r\\n");
-  const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8;" });
+  const csv = [fields, ...rows].map(row => row.map(csvCell).join(",")).join("\r\n");
+  const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -72,8 +72,8 @@ function exportVisibleStudents() {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
-  showToast(`Exported ${visible.length} student record${visible.length === 1 ? "" : "s"}`);
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  notify(`Exported ${visible.length} student record${visible.length === 1 ? "" : "s"}`);
 }
 
 function renderStudentRows() {
