@@ -19,5 +19,8 @@ test("student CSV export respects active search, class and status filters", () =
 
 test("student CSV export escapes quotes and includes a UTF-8 BOM", () => {
   assert.ok(app.includes("replace(/\"/g, '\"\"')"));
-  assert.match(app, /\\uFEFF/);
+  assert.match(app, /join\("\\\\r\\\\n"\)/);
+  assert.match(app, /new Blob\(\["\\\\uFEFF", csv\]/);
+  assert.match(app, /notify\(\`Exported/);
+  assert.match(app, /URL\.revokeObjectURL\(url\)/);
 });
