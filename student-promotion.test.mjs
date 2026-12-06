@@ -17,7 +17,7 @@ test("promotion requires explicit confirmation and updates only eligible demo le
   assert.match(app, /window\.confirm/);
   assert.match(app, /eligible\.forEach\(student => \{ student\.className = target; \}\)/);
   assert.match(app, /demo session only/);
-  assert.match(app, /does not create a permanent academic history/);
+  assert.match(app, /no permanent academic history is created and D1 is not updated/);
 });
 
 test("promotion dialog is styled for narrow screens", () => {
