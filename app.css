@@ -127,3 +127,15 @@
 
 /* Attendance responsibility and history */
 .attendance-responsibility{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;margin-bottom:14px}.attendance-responsibility>div{display:flex;align-items:center;gap:10px}.attendance-responsibility-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:#edf6ef;color:#28694f;font-size:17px}.attendance-responsibility strong,.attendance-responsibility small{display:block}.attendance-responsibility strong{font-size:11px;color:#35483c}.attendance-responsibility small{font-size:10px;color:#7e8c82;margin-top:4px}.attendance-responsibility-note{font-size:9px;color:#688171;background:#f1f7f2;border-radius:6px;padding:7px 9px}.attendance-history-panel{overflow:hidden;margin-top:14px;padding:0 0 4px}.attendance-history-panel .student-register-heading{padding:16px 18px 12px}.attendance-history-table{min-width:620px}.attendance-history-table td strong{font-size:10px;color:#35483c}.attendance-history-empty{text-align:center;color:#87948b;padding:22px!important;font-size:10px}@media(max-width:700px){.attendance-responsibility{padding:12px;align-items:flex-start}.attendance-responsibility-note{max-width:110px;text-align:center}.attendance-history-panel .student-register-heading{padding:13px 12px}}
+
+/* Cross-class attendance reporting */
+.attendance-report-panel{padding:18px;margin:0 0 14px}
+.attendance-report-panel .assessment-panel-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:15px}
+.attendance-report-panel h2{font:700 14px Manrope;margin:0;color:#273a30}
+.attendance-report-panel .assessment-panel-heading p{font-size:10px;color:#8b9890;margin:5px 0 0}
+.attendance-report-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.attendance-report-filters input,.attendance-report-filters select{height:38px;width:100%;border:1px solid #e3eae4;border-radius:7px;padding:0 9px;background:#fff;color:#35463c;font:11px 'DM Sans',sans-serif}
+.attendance-report-summary{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:14px}
+.attendance-report-table{min-width:620px}
+@media(max-width:700px){.attendance-report-panel{padding:14px}.attendance-report-filters{grid-template-columns:1fr 1fr;gap:9px}.attendance-report-filters label:last-child{grid-column:1/-1}.attendance-report-summary{grid-template-columns:1fr 1fr}}
+@media print{.attendance-report-filters,.report-policy-panel,.result-scope-panel,#printReports{display:none!important}.attendance-report-panel,.report-preview-panel{break-inside:avoid;box-shadow:none!important;border:1px solid #ddd!important}.page-content{padding:0!important}.sidebar,.topbar{display:none!important}.main-area{margin:0!important}}
