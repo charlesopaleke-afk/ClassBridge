@@ -18,8 +18,12 @@ const HEADER_BYTES = 4 + 12 + 16;
 const PRODUCTION_DATABASE_ID = "78ae0166-0939-442b-ae17-987d12c8a5fc";
 
 export function parseBackupKey(value) {
-  if (typeof value !== "string" || !/^[A-Za-z0-9+/]{43}=$/.test(value)) {
-    throw new Error("CLASSBRIDGE_BACKUP_KEY must be a base64-encoded 32-byte key");
+  if (typeof value !== "string") {
+    throw new Error("CLASSBRIDGE_BACKUP_KEY must be a 32-byte key in base64 or hexadecimal format");
+  }
+  if (/^[0-9a-fA-F]{64}$/.test(value)) return Buffer.from(value, "hex");
+  if (!/^[A-Za-z0-9+/]{43}=$/.test(value)) {
+    throw new Error("CLASSBRIDGE_BACKUP_KEY must be a 32-byte key in base64 or hexadecimal format");
   }
   const key = Buffer.from(value, "base64");
   if (key.length !== 32 || key.toString("base64") !== value) {
