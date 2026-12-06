@@ -78,6 +78,20 @@ function renderStudentRows() {
 }
 
 function openStudentDialog() {
+  const profileDialog = document.getElementById("studentProfileDialog");
+  document.getElementById("closeProfileDialog").addEventListener("click", () => profileDialog.close());
+  document.getElementById("closeProfileDialogBottom").addEventListener("click", () => profileDialog.close());
+  document.getElementById("saveProfileChanges").addEventListener("click", event => {
+    const student = students.find(item => item.id === event.currentTarget.dataset.studentId);
+    if (!student) return;
+    student.className = document.getElementById("profileClassEdit").value;
+    student.status = document.getElementById("profileStatusEdit").value;
+    document.getElementById("profileClass").textContent = student.className;
+    document.getElementById("profileStatus").textContent = statusLabel(student.status);
+    profileDialog.close();
+    renderStudentRows();
+    notify("Student profile updated in this demo session only.");
+  });
   const dialog = document.getElementById("studentDialog");
   document.getElementById("studentForm").reset();
   const nextNumber = String(241 + students.length).padStart(4, "0");
@@ -124,6 +138,13 @@ function renderStudents() {
         <p class="form-error" id="studentFormError" role="alert" hidden></p>
         <div class="dialog-actions"><button type="button" class="secondary-button" id="cancelStudentDialog">Cancel</button><button type="submit" class="primary-button">Add student</button></div>
       </form>
+    </dialog>
+    <dialog class="student-dialog" id="studentProfileDialog" aria-labelledby="profileName">
+      <div class="student-form"><div class="dialog-heading"><div><p class="eyebrow">LEARNER PROFILE</p><h2 id="profileName">Student</h2><p id="profileAdmission"></p></div><button type="button" class="dialog-close" id="closeProfileDialog" aria-label="Close profile">×</button></div>
+        <div class="student-profile-grid"><div><span>Date of birth</span><strong id="profileDob"></strong></div><div><span>Current class</span><strong id="profileClass"></strong></div><div><span>Enrolment status</span><strong id="profileStatus"></strong></div></div>
+        <div class="student-profile-edit"><label class="form-field"><span>Class / arm</span><select id="profileClassEdit">${classOptions.map(name => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}</select></label><label class="form-field"><span>Status</span><select id="profileStatusEdit"><option value="active">Active</option><option value="withdrawn">Withdrawn</option><option value="graduated">Graduated</option><option value="transferred">Transferred</option><option value="archived">Archived</option></select></label></div>
+        <p class="form-note">Changes are stored in this browser session only, not in the school database.</p><div class="dialog-actions"><button type="button" class="secondary-button" id="closeProfileDialogBottom">Close</button><button type="button" class="primary-button" id="saveProfileChanges">Save changes</button></div>
+      </div>
     </dialog>`;
   studentFilter = { query: "", className: "all", status: "all" };
   renderStudentRows();
@@ -151,7 +172,18 @@ function renderStudents() {
     const button = event.target.closest("[data-student-id]");
     if (!button) return;
     const student = students.find(item => item.id === button.dataset.studentId);
-    if (student) notify(`${studentName(student)} · ${student.admission} · ${student.className}`);
+    if (student) {
+      const profile = document.getElementById("studentProfileDialog");
+      document.getElementById("profileName").textContent = studentName(student);
+      document.getElementById("profileAdmission").textContent = student.admission;
+      document.getElementById("profileClass").textContent = student.className;
+      document.getElementById("profileStatus").textContent = statusLabel(student.status);
+      document.getElementById("profileDob").textContent = student.dob || "Not provided";
+      document.getElementById("profileClassEdit").value = student.className;
+      document.getElementById("profileStatusEdit").value = student.status;
+      document.getElementById("saveProfileChanges").dataset.studentId = student.id;
+      profile.showModal();
+    }
   });
   const dialog = document.getElementById("studentDialog");
   document.getElementById("closeStudentDialog").addEventListener("click", () => dialog.close());
