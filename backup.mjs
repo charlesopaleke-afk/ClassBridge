@@ -21,12 +21,19 @@ export function parseBackupKey(value) {
   if (typeof value !== "string") {
     throw new Error("CLASSBRIDGE_BACKUP_KEY must be a 32-byte key in base64 or hexadecimal format");
   }
-  if (/^[0-9a-fA-F]{64}$/.test(value)) return Buffer.from(value, "hex");
-  if (!/^[A-Za-z0-9+/]{43}=$/.test(value)) {
+
+  // Random-byte generators often display hexadecimal bytes in groups separated
+  // by spaces or line breaks. Normalize presentation whitespace without ever
+  // logging or exposing the secret itself.
+  let normalized = value.trim().replace(/\\s+/g, "");
+  if (/^0x/i.test(normalized)) normalized = normalized.slice(2);
+
+  if (/^[0-9a-fA-F]{64}$/.test(normalized)) return Buffer.from(normalized, "hex");
+  if (!/^[A-Za-z0-9+/]{43}=$/.test(normalized)) {
     throw new Error("CLASSBRIDGE_BACKUP_KEY must be a 32-byte key in base64 or hexadecimal format");
   }
-  const key = Buffer.from(value, "base64");
-  if (key.length !== 32 || key.toString("base64") !== value) {
+  const key = Buffer.from(normalized, "base64");
+  if (key.length !== 32 || key.toString("base64") !== normalized) {
     throw new Error("CLASSBRIDGE_BACKUP_KEY must decode to exactly 32 bytes");
   }
   return key;
