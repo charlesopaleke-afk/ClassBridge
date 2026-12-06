@@ -36,7 +36,7 @@ test("backup key parser accepts exactly 32 bytes in canonical base64 or hexadeci
   assert.deepEqual(parseBackupKey(key.toString("hex")), key);
   assert.deepEqual(parseBackupKey("0x" + key.toString("hex")), key);
   assert.deepEqual(parseBackupKey(key.toString("hex").match(/.{1,2}/g).join(" ")), key);
-  assert.deepEqual(parseBackupKey(key.toString("hex").match(/.{1,2}/g).join("\\n")), key);
+  assert.deepEqual(parseBackupKey(key.toString("hex").match(/.{1,2}/g).join("\n")), key);
   assert.throws(() => parseBackupKey("not-a-key"));
   assert.throws(() => parseBackupKey(randomBytes(16).toString("base64")));
   assert.throws(() => parseBackupKey(randomBytes(16).toString("hex")));
