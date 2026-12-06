@@ -63,3 +63,19 @@ test("staff directory exposes activate and deactivate actions", () => {
 test("staff status actions have visible responsive-friendly styling", () => {
   assert.ok(css.includes(".staff-table .row-action"));
 });
+
+test("staff profiles can be edited with phone and email details", () => {
+  for (const marker of ["data-staff-edit", "function openStaffEditor(id)", "staffPhone", "Object.assign(person,{name,email,phone", "Staff profile updated in this demo session only."]) {
+    assert.ok(js.includes(marker), `Missing staff editing feature: ${marker}`);
+  }
+});
+
+test("editing a staff member does not falsely trigger duplicate employee number validation", () => {
+  assert.ok(js.includes("s.id!==editingId && s.employeeNo.toLowerCase()===employeeNo.toLowerCase()"));
+  assert.ok(js.includes("s.id!==editingId && s.email.toLowerCase()===email.toLowerCase()"));
+});
+
+test("staff directory displays teaching workload for the active academic session", () => {
+  assert.ok(js.includes("demoAssignments.filter(a=>a.session===academicSession"));
+  assert.ok(js.includes("<th>Workload</th>"));
+});
