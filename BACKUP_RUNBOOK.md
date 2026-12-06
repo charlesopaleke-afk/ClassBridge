@@ -27,7 +27,7 @@ Commands:
 npm run backup:key
 
 # Set the key in your authorized shell from the password manager; do not put it in Git or chat.
-export CLASSBRIDGE_BACKUP_KEY='<base64-key-from-password-manager>'
+export CLASSBRIDGE_BACKUP_KEY='<base64-or-64-character-hex-key-from-password-manager>'
 export CLOUDFLARE_API_TOKEN='<scoped-cloudflare-api-token>'
 export CLOUDFLARE_ACCOUNT_ID='75ace7fc5e909a13b22abc2fa3fbe69d'
 
@@ -44,7 +44,7 @@ The repository includes a manual workflow at **Actions → ClassBridge encrypted
 
 One-time setup:
 
-1. Generate a 32-byte key on a trusted machine with Node.js: `node backup.mjs generate-key`.
+1. Generate a 32-byte key on a trusted machine with Node.js: `node backup.mjs generate-key` (base64), or use a trusted random-byte generator that outputs 32 bytes in hexadecimal (64 characters).
 2. Store the key in a password manager and keep a separate offline recovery copy. Do not paste it into an issue, pull request, commit, workflow input or chat.
 3. Create a narrowly scoped Cloudflare API token with account D1 read/export and R2 object read/write permissions. Do not use a Global API Key.
 4. In the private GitHub repository, open **Settings → Secrets and variables → Actions** and add two repository secrets: `CLASSBRIDGE_BACKUP_KEY` (the base64 key) and `CLASSBRIDGE_CLOUDFLARE_API_TOKEN` (the scoped token).
