@@ -26,6 +26,7 @@ let students = [
   { id: "s8", admission: "GS-2026-0248", first: "Fatima", middle: "Aisha", last: "Yusuf", className: "Primary 1 A", status: "graduated", dob: "2018-12-05" }
 ];
 let studentFilter = { query: "", className: "all", status: "all" };
+let studentAttendanceFilter = "all";
 const selectedStudentIds = new Set();
 
 function notify(message) {
@@ -59,7 +60,12 @@ function exportVisibleStudents() {
     const matchesQuery = !query || [studentName(student), student.admission, student.className].join(" ").toLowerCase().includes(query);
     const matchesClass = studentFilter.className === "all" || student.className === studentFilter.className;
     const matchesStatus = studentFilter.status === "all" || student.status === studentFilter.status;
-    return matchesQuery && matchesClass && matchesStatus;
+    const attendance = studentAttendanceSummary(student.id);
+    const matchesAttendance = studentAttendanceFilter === "all"
+      || (studentAttendanceFilter === "no-records" && attendance.marked === 0)
+      || (studentAttendanceFilter === "below-75" && attendance.marked > 0 && attendance.rate < 75)
+      || (studentAttendanceFilter === "below-90" && attendance.marked > 0 && attendance.rate < 90);
+    return matchesQuery && matchesClass && matchesStatus && matchesAttendance;
   });
   const fields = ["Student name", "Admission number", "Class / arm", "Status", "Date of birth"];
   const csvCell = value => '"' + String(value ?? "").replace(/"/g, '""') + '"';
@@ -83,7 +89,12 @@ function renderStudentRows() {
     const matchesQuery = !query || [studentName(student), student.admission, student.className].join(" ").toLowerCase().includes(query);
     const matchesClass = studentFilter.className === "all" || student.className === studentFilter.className;
     const matchesStatus = studentFilter.status === "all" || student.status === studentFilter.status;
-    return matchesQuery && matchesClass && matchesStatus;
+    const attendance = studentAttendanceSummary(student.id);
+    const matchesAttendance = studentAttendanceFilter === "all"
+      || (studentAttendanceFilter === "no-records" && attendance.marked === 0)
+      || (studentAttendanceFilter === "below-75" && attendance.marked > 0 && attendance.rate < 75)
+      || (studentAttendanceFilter === "below-90" && attendance.marked > 0 && attendance.rate < 90);
+    return matchesQuery && matchesClass && matchesStatus && matchesAttendance;
   });
   const body = document.getElementById("studentRows");
   const count = document.getElementById("studentCount");
@@ -105,6 +116,7 @@ function renderStudentRows() {
     <tr class="${selectedStudentIds.has(student.id) ? "student-row-selected" : ""}">
       <td><div class="student-identity"><input class="student-select-checkbox" type="checkbox" data-select-student-id="${escapeHTML(student.id)}" aria-label="Select ${escapeHTML(studentName(student))}" ${selectedStudentIds.has(student.id) ? "checked" : ""}><span class="student-avatar">${escapeHTML(studentInitials(student))}</span><span><strong>${escapeHTML(studentName(student))}</strong><small>${escapeHTML(student.admission)}</small></span></div></td>
       <td>${escapeHTML(student.className)}</td>
+      <td>${(() => { const attendance = studentAttendanceSummary(student.id); return attendance.marked ? `<span class="student-attendance-indicator ${attendance.rate < 75 ? "is-low" : attendance.rate < 90 ? "is-watch" : "is-good"}"><strong>${attendance.rate}%</strong><small>${attendance.marked} marked</small></span>` : '<span class="student-attendance-indicator is-empty"><strong>—</strong><small>No records</small></span>'; })()}</td>
       <td><span class="status-pill status-${escapeHTML(student.status)}">${escapeHTML(statusLabel(student.status))}</span></td>
       <td>${student.dob ? escapeHTML(new Date(student.dob + "T00:00:00").toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })) : "—"}</td>
       <td><button class="row-action" type="button" data-student-id="${escapeHTML(student.id)}" aria-label="View ${escapeHTML(studentName(student))}">View</button></td>
@@ -219,10 +231,10 @@ function renderStudents() {
       <div class="student-filters">
         <label class="student-search"><span>⌕</span><input id="studentSearch" type="search" placeholder="Search name, admission no. or class" autocomplete="off"></label>
         <label class="filter-label"><span>Class</span><select id="classFilter"><option value="all">All classes</option>${classOptions.map(name => `<option value="${escapeHTML(name)}">${escapeHTML(name)}</option>`).join("")}</select></label>
-        <label class="filter-label"><span>Status</span><select id="statusFilter"><option value="all">All statuses</option><option value="active">Active</option><option value="withdrawn">Withdrawn</option><option value="graduated">Graduated</option><option value="transferred">Transferred</option><option value="archived">Archived</option></select></label>
+        <label class="filter-label"><span>Status</span><select id="statusFilter"><option value="all">All statuses</option><option value="active">Active</option><option value="withdrawn">Withdrawn</option><option value="graduated">Graduated</option><option value="transferred">Transferred</option><option value="archived">Archived</option></select></label><label class="filter-label"><span>Attendance</span><select id="studentAttendanceFilter"><option value="all">All attendance</option><option value="below-75">Below 75%</option><option value="below-90">Below 90%</option><option value="no-records">No records</option></select></label>
       </div>
       <div class="student-bulk-actions" id="studentBulkActions" hidden><span id="selectedStudentCount">0 selected</span><button type="button" class="secondary-button" id="archiveSelectedStudents">Archive selected</button><button type="button" class="text-button" id="clearStudentSelection">Clear selection</button><small>Applies to selected visible records in this demo session.</small></div>
-      <div class="table-scroll" id="studentTableWrap"><table class="student-table"><thead><tr><th><input id="selectAllVisibleStudents" type="checkbox" aria-label="Select all visible students"></th><th>Student</th><th>Class / arm</th><th>Status</th><th>Date of birth</th><th></th></tr></thead><tbody id="studentRows"></tbody></table></div>
+      <div class="table-scroll" id="studentTableWrap"><table class="student-table"><thead><tr><th><input id="selectAllVisibleStudents" type="checkbox" aria-label="Select all visible students"></th><th>Student</th><th>Class / arm</th><th>Attendance</th><th>Status</th><th>Date of birth</th><th></th></tr></thead><tbody id="studentRows"></tbody></table></div>
       <div class="student-empty" id="studentEmpty" hidden><span>⌕</span><strong>No matching students</strong><p>Try another search term or clear your filters.</p><button type="button" class="text-button" id="clearStudentFilters">Clear filters</button></div>
     </section>
     <footer class="page-footer"><span>© 2026 ClassBridge</span><span>Built for better school administration <b>•</b> Nigeria</span></footer>
@@ -268,6 +280,7 @@ function renderStudents() {
       </div>
     </dialog>`;
   studentFilter = { query: "", className: "all", status: "all" };
+  studentAttendanceFilter = "all";
   renderStudentRows();
   document.getElementById("addStudentButton").addEventListener("click", openStudentDialog);
   document.getElementById("exportStudentsButton").addEventListener("click", exportVisibleStudents);
@@ -286,12 +299,19 @@ function renderStudents() {
     studentFilter.status = event.target.value;
     renderStudentRows();
   });
+  document.getElementById("studentAttendanceFilter").addEventListener("change", event => {
+    selectedStudentIds.clear();
+    studentAttendanceFilter = event.target.value;
+    renderStudentRows();
+  });
   document.getElementById("clearStudentFilters").addEventListener("click", () => {
     selectedStudentIds.clear();
     studentFilter = { query: "", className: "all", status: "all" };
     document.getElementById("studentSearch").value = "";
     document.getElementById("classFilter").value = "all";
     document.getElementById("statusFilter").value = "all";
+    document.getElementById("studentAttendanceFilter").value = "all";
+    studentAttendanceFilter = "all";
     renderStudentRows();
   });
   document.getElementById("selectAllVisibleStudents").addEventListener("change", event => {
