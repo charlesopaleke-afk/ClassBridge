@@ -24,3 +24,17 @@ test("student profile remains responsive on narrow screens", () => {
   assert.match(css, /student-profile-grid/);
   assert.match(css, /@media\(max-width:520px\)/);
 });
+
+test("student profile displays attendance totals, rate and exact-student history", () => {
+  for (const marker of ["studentAttendanceSummary(studentId)", "record.studentId === studentId", "profileAttendanceMarked", "profileAttendanceRate", "profileAttendanceRows", "counts.present + counts.late"]) {
+    assert.ok(app.includes(marker), `Missing learner attendance feature: ${marker}`);
+  }
+  assert.ok(app.includes("renderStudentAttendanceProfile(student.id)"));
+});
+
+test("student attendance profile clearly identifies demo-only records", () => {
+  assert.match(app, /Attendance rate counts Present and Late as attended/);
+  assert.match(app, /not saved to ClassBridge D1/);
+  assert.match(css, /\.profile-attendance-summary/);
+  assert.match(css, /\.attendance-profile-table/);
+});
