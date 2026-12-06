@@ -25,7 +25,7 @@ export function parseBackupKey(value) {
   // Random-byte generators often display hexadecimal bytes in groups separated
   // by spaces or line breaks. Normalize presentation whitespace without ever
   // logging or exposing the secret itself.
-  let normalized = value.trim().replace(/\\s+/g, "");
+  let normalized = value.trim().replace(/\s+/g, "");
   if (/^0x/i.test(normalized)) normalized = normalized.slice(2);
 
   if (/^[0-9a-fA-F]{64}$/.test(normalized)) return Buffer.from(normalized, "hex");
