@@ -318,7 +318,12 @@ function renderStudents() {
     const query = studentFilter.query.trim().toLowerCase();
     students.filter(student => {
       const matchesQuery = !query || [studentName(student), student.admission, student.className].join(" ").toLowerCase().includes(query);
-      return matchesQuery && (studentFilter.className === "all" || student.className === studentFilter.className) && (studentFilter.status === "all" || student.status === studentFilter.status);
+      const attendance = studentAttendanceSummary(student.id);
+      const matchesAttendance = studentAttendanceFilter === "all"
+        || (studentAttendanceFilter === "no-records" && attendance.marked === 0)
+        || (studentAttendanceFilter === "below-75" && attendance.marked > 0 && attendance.rate < 75)
+        || (studentAttendanceFilter === "below-90" && attendance.marked > 0 && attendance.rate < 90);
+      return matchesQuery && (studentFilter.className === "all" || student.className === studentFilter.className) && (studentFilter.status === "all" || student.status === studentFilter.status) && matchesAttendance;
     }).forEach(student => event.target.checked ? selectedStudentIds.add(student.id) : selectedStudentIds.delete(student.id));
     renderStudentRows();
   });
