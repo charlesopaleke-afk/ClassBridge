@@ -231,7 +231,8 @@ function renderClasses() {
   const mappingRows = assignmentRows.map(item => {
     const cls = demoClasses.find(c => c.id === item.classId);
     const subject = demoSubjects.find(s => s.id === item.subjectId);
-    return cls && subject ? `<tr><td>${escapeHTML(cls.name)} ${escapeHTML(cls.arm)}</td><td>${escapeHTML(subject.name)}</td><td>${escapeHTML(item.session)}</td></tr>` : "";
+    const assignedTeacher = demoStaff.find(person => person.id === item.teacherId);
+    return cls && subject ? `<tr><td>${escapeHTML(cls.name)} ${escapeHTML(cls.arm)}</td><td>${escapeHTML(subject.name)}</td><td>${escapeHTML(assignedTeacher?.name || "Not assigned")}</td><td>${escapeHTML(item.session)}</td></tr>` : "";
   }).join("");
   pageContent.innerHTML = `
     <div class="page-heading"><div><p class="eyebrow">GREENFIELD SCHOOL · DEMO WORKSPACE</p><h1>Classes & Subjects</h1><p class="subheading">Organise school levels, class arms and the subjects taught in each session.</p></div><span class="updated-label"><span></span> Preview data</span></div>
@@ -254,9 +255,10 @@ function renderClasses() {
       <form class="assignment-form" id="assignmentForm">
         <label class="form-field"><span>Class / arm <b>*</b></span><select id="assignmentClass" required><option value="">Select class</option>${demoClasses.map(c=>`<option value="${c.id}">${escapeHTML(c.name)} ${escapeHTML(c.arm)}</option>`).join("")}</select></label>
         <label class="form-field"><span>Subject <b>*</b></span><select id="assignmentSubject" required><option value="">Select subject</option>${demoSubjects.map(s=>`<option value="${s.id}">${escapeHTML(s.name)}</option>`).join("")}</select></label>
+        <label class="form-field"><span>Subject teacher</span><select id="assignmentTeacher"><option value="">Not assigned</option>${demoStaff.filter(person=>person.status==="active" && person.employment==="Teaching").map(person=>`<option value="${person.id}">${escapeHTML(person.name)}</option>`).join("")}</select></label>
         <button class="primary-button" type="submit">＋ Assign subject</button>
       </form>
-      <div class="table-scroll"><table class="student-table academic-table"><thead><tr><th>Class / arm</th><th>Subject</th><th>Session</th></tr></thead><tbody id="academicMappingRows">${mappingRows || '<tr><td colspan="3">No subject assignments for this session yet.</td></tr>'}</tbody></table></div>
+      <div class="table-scroll"><table class="student-table academic-table"><thead><tr><th>Class / arm</th><th>Subject</th><th>Subject teacher</th><th>Session</th></tr></thead><tbody id="academicMappingRows">${mappingRows || '<tr><td colspan="4">No subject assignments for this session yet.</td></tr>'}</tbody></table></div>
     </section>
     <footer class="page-footer"><span>© 2026 ClassBridge</span><span>Built for better school administration <b>•</b> Nigeria</span></footer>
     <dialog class="student-dialog" id="classDialog"><form class="student-form" id="classForm"><div class="dialog-heading"><div><p class="eyebrow">ACADEMIC STRUCTURE</p><h2>Add a class / arm</h2><p>Create a teaching group under a school level.</p></div><button type="button" class="dialog-close" data-close-dialog="classDialog">×</button></div><div class="form-grid">
@@ -275,7 +277,8 @@ function renderClasses() {
     academicSession = event.target.value;
     const rows = demoAssignments.filter(item => item.session === academicSession).map(item => {
       const c = demoClasses.find(x => x.id === item.classId), s = demoSubjects.find(x => x.id === item.subjectId);
-      return c && s ? `<tr><td>${escapeHTML(c.name)} ${escapeHTML(c.arm)}</td><td>${escapeHTML(s.name)}</td><td>${escapeHTML(item.session)}</td></tr>` : "";
+      const teacher = demoStaff.find(person => person.id === item.teacherId);
+      return c && s ? `<tr><td>${escapeHTML(c.name)} ${escapeHTML(c.arm)}</td><td>${escapeHTML(s.name)}</td><td>${escapeHTML(teacher?.name || "Not assigned")}</td><td>${escapeHTML(item.session)}</td></tr>` : "";
     }).join("");
     document.getElementById("academicMappingRows").innerHTML = rows || '<tr><td colspan="3">No subject assignments for this session yet.</td></tr>';
   });
@@ -309,10 +312,11 @@ function renderClasses() {
     event.preventDefault();
     const classId = document.getElementById("assignmentClass").value;
     const subjectId = document.getElementById("assignmentSubject").value;
+    const teacherId = document.getElementById("assignmentTeacher").value;
     if (demoAssignments.some(a => a.classId === classId && a.subjectId === subjectId && a.session === academicSession)) {
       notify("That subject is already assigned to this class for the selected session."); return;
     }
-    demoAssignments.push({ id:`a-demo-${demoAssignments.length+1}`, classId, subjectId, session:academicSession });
+    demoAssignments.push({ id:`a-demo-${demoAssignments.length+1}`, classId, subjectId, teacherId, session:academicSession });
     renderClasses(); notify("Subject assigned for this demo session only.");
   });
 }
