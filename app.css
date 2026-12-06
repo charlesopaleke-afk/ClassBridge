@@ -139,3 +139,10 @@
 .attendance-report-table{min-width:620px}
 @media(max-width:700px){.attendance-report-panel{padding:14px}.attendance-report-filters{grid-template-columns:1fr 1fr;gap:9px}.attendance-report-filters label:last-child{grid-column:1/-1}.attendance-report-summary{grid-template-columns:1fr 1fr}}
 @media print{.attendance-report-filters,.report-policy-panel,.result-scope-panel,#printReports{display:none!important}.attendance-report-panel,.report-preview-panel{break-inside:avoid;box-shadow:none!important;border:1px solid #ddd!important}.page-content{padding:0!important}.sidebar,.topbar{display:none!important}.main-area{margin:0!important}}
+
+.attendance-report-actions{display:flex;align-items:center;gap:12px}
+.attendance-daily-heading{margin:20px 0 10px!important}
+.attendance-daily-heading h3{font:700 12px Manrope;margin:0;color:#304238}
+.attendance-daily-heading p{font-size:10px;color:#89968e;margin:4px 0 0}
+@media(max-width:700px){.attendance-report-actions{align-items:flex-end;flex-direction:column;gap:7px}.attendance-report-actions .secondary-button{font-size:9px;padding:8px 10px}}
+@media print{#exportAttendanceReport{display:none!important}}
