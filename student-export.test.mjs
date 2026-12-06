@@ -18,6 +18,6 @@ test("student CSV export respects active search, class and status filters", () =
 });
 
 test("student CSV export escapes quotes and includes a UTF-8 BOM", () => {
-  assert.match(app, /replace\(\/"/g, '""'\)/);
-  assert.match(app, /"\\uFEFF"/);
+  assert.ok(app.includes("replace(/\"/g, '\"\"')"));
+  assert.match(app, /\\uFEFF/);
 });
