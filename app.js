@@ -618,7 +618,7 @@ let schoolSettingsDraft = {
 };
 
 function renderSchoolSettings() {
-  pageContent.innerHTML = \`
+  pageContent.innerHTML = `
     <div class="page-heading">
       <div><p class="eyebrow">GREENFIELD SCHOOL · DEMO WORKSPACE</p><h1>School settings</h1><p class="subheading">Set up your school's identity and academic calendar.</p></div>
       <button class="primary-button" id="saveSchoolSettings">Save changes</button>
@@ -628,26 +628,26 @@ function renderSchoolSettings() {
       <section class="panel settings-panel">
         <div class="panel-heading"><div><h2>School profile</h2><p>Basic details displayed across the school workspace.</p></div></div>
         <div class="settings-form-grid">
-          <label class="form-field"><span>School name <b>*</b></span><input name="name" required maxlength="120" value="\${escapeHTML(schoolSettingsDraft.name)}"></label>
-          <label class="form-field"><span>Short name / initials</span><input name="shortName" maxlength="12" value="\${escapeHTML(schoolSettingsDraft.shortName)}"></label>
-          <label class="form-field"><span>Official email</span><input name="email" type="email" maxlength="160" value="\${escapeHTML(schoolSettingsDraft.email)}" placeholder="school@example.com"></label>
-          <label class="form-field"><span>Phone number</span><input name="phone" type="tel" maxlength="32" value="\${escapeHTML(schoolSettingsDraft.phone)}" placeholder="+234..."></label>
-          <label class="form-field settings-wide"><span>School address</span><textarea name="address" rows="3" maxlength="500" placeholder="Enter the school's address">\${escapeHTML(schoolSettingsDraft.address)}</textarea></label>
+          <label class="form-field"><span>School name <b>*</b></span><input name="name" required maxlength="120" value="${escapeHTML(schoolSettingsDraft.name)}"></label>
+          <label class="form-field"><span>Short name / initials</span><input name="shortName" maxlength="12" value="${escapeHTML(schoolSettingsDraft.shortName)}"></label>
+          <label class="form-field"><span>Official email</span><input name="email" type="email" maxlength="160" value="${escapeHTML(schoolSettingsDraft.email)}" placeholder="school@example.com"></label>
+          <label class="form-field"><span>Phone number</span><input name="phone" type="tel" maxlength="32" value="${escapeHTML(schoolSettingsDraft.phone)}" placeholder="+234..."></label>
+          <label class="form-field settings-wide"><span>School address</span><textarea name="address" rows="3" maxlength="500" placeholder="Enter the school's address">${escapeHTML(schoolSettingsDraft.address)}</textarea></label>
         </div>
       </section>
       <section class="panel settings-panel">
         <div class="panel-heading"><div><h2>School levels</h2><p>Select the levels offered by this school.</p></div></div>
-        <div class="settings-levels">\${["Nursery","Primary","JSS","SSS"].map(level => \`<label class="settings-check"><input type="checkbox" name="levels" value="\${level}" \${schoolSettingsDraft.levels.includes(level) ? "checked" : ""}><span>\${level === "JSS" ? "Junior secondary (JSS)" : level === "SSS" ? "Senior secondary (SSS)" : level}</span></label>\`).join("")}</div>
+        <div class="settings-levels">${["Nursery","Primary","JSS","SSS"].map(level => `<label class="settings-check"><input type="checkbox" name="levels" value="${level}" ${schoolSettingsDraft.levels.includes(level) ? "checked" : ""}><span>${level === "JSS" ? "Junior secondary (JSS)" : level === "SSS" ? "Senior secondary (SSS)" : level}</span></label>`).join("")}</div>
       </section>
       <section class="panel settings-panel">
         <div class="panel-heading"><div><h2>Academic calendar</h2><p>Choose the current session and the terms used by your school.</p></div></div>
         <div class="settings-form-grid">
-          <label class="form-field"><span>Current academic session</span><select name="session">\${["2026/2027","2027/2028","2025/2026","2024/2025"].map(value => \`<option \${schoolSettingsDraft.session === value ? "selected" : ""}>\${value}</option>\`).join("")}</select></label>
+          <label class="form-field"><span>Current academic session</span><select name="session">${["2026/2027","2027/2028","2025/2026","2024/2025"].map(value => `<option ${schoolSettingsDraft.session === value ? "selected" : ""}>${value}</option>`).join("")}</select></label>
         </div>
-        <div class="settings-levels">\${["First term","Second term","Third term"].map(term => \`<label class="settings-check"><input type="checkbox" name="terms" value="\${term}" \${schoolSettingsDraft.terms.includes(term) ? "checked" : ""}><span>\${term}</span></label>\`).join("")}</div>
+        <div class="settings-levels">${["First term","Second term","Third term"].map(term => `<label class="settings-check"><input type="checkbox" name="terms" value="${term}" ${schoolSettingsDraft.terms.includes(term) ? "checked" : ""}><span>${term}</span></label>`).join("")}</div>
       </section>
     </form>
-    <footer class="page-footer"><span>© 2026 ClassBridge</span><span>Built for better school administration <b>•</b> Nigeria</span></footer>\`;
+    <footer class="page-footer"><span>© 2026 ClassBridge</span><span>Built for better school administration <b>•</b> Nigeria</span></footer>`;
   const form = document.getElementById("schoolSettingsForm");
   document.getElementById("saveSchoolSettings").addEventListener("click", () => {
     if (!form.reportValidity()) return;
