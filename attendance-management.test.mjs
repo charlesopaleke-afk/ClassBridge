@@ -47,3 +47,21 @@ test("attendance layout adapts to narrow screens", () => {
     assert.ok(css.includes(marker), `Missing responsive attendance style: ${marker}`);
   }
 });
+
+
+test("attendance identifies the assigned class teacher", () => {
+  assert.ok(js.includes("responsibleClass?.teacher"));
+  assert.ok(js.includes("Class attendance responsibility"));
+});
+
+test("attendance history groups saved records by class and date with daily totals", () => {
+  for (const marker of ["historyByDate", "Attendance history", "attendance-history-table", 'count("present")', 'count("absent")', 'count("late")', 'count("excused")']) {
+    assert.ok(js.includes(marker), `Missing attendance history feature: ${marker}`);
+  }
+});
+
+test("attendance history and responsibility are responsive", () => {
+  for (const marker of [".attendance-responsibility", ".attendance-history-panel", "@media(max-width:700px){.attendance-responsibility"]) {
+    assert.ok(css.includes(marker), `Missing responsive attendance style: ${marker}`);
+  }
+});
