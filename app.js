@@ -335,19 +335,20 @@ let staffFilter = { query:"", employment:"all", status:"all" };
 function renderStaff() {
   const query = staffFilter.query.trim().toLowerCase();
   const visible = demoStaff.filter(person => {
-    const matchQuery = !query || [person.name,person.employeeNo,person.email,person.role].join(" ").toLowerCase().includes(query);
+    const matchQuery = !query || [person.name,person.employeeNo,person.email,person.phone,person.role].join(" ").toLowerCase().includes(query);
     return matchQuery && (staffFilter.employment === "all" || person.employment === staffFilter.employment) && (staffFilter.status === "all" || person.status === staffFilter.status);
   });
   const rows = visible.map(person => {
     const cls = demoClasses.find(c => c.id === person.classId);
     const subjectNames = person.subjectIds.map(id => demoSubjects.find(s => s.id === id)?.name).filter(Boolean);
     const assignment = person.employment === "Teaching" ? (cls ? `${cls.name} ${cls.arm}` : "Not assigned") : "—";
-    return `<tr><td><div class="student-identity"><span class="student-avatar">${escapeHTML(person.name.split(/\s+/).map(n=>n[0]).slice(0,2).join("").toUpperCase())}</span><span><strong>${escapeHTML(person.name)}</strong><small>${escapeHTML(person.employeeNo)}</small></span></div></td><td>${escapeHTML(person.role)}</td><td>${escapeHTML(person.employment)}</td><td>${escapeHTML(assignment)}</td><td>${escapeHTML(subjectNames.length ? subjectNames.join(", ") : "—")}</td><td><span class="status-pill status-${person.status === "active" ? "active" : "withdrawn"}">${person.status === "active" ? "Active" : "Inactive"}</span></td><td><button type="button" class="row-action" data-staff-status="${escapeHTML(person.id)}">${person.status === "active" ? "Deactivate" : "Activate"}</button></td></tr>`;
+    return `<tr><td><div class="student-identity"><span class="student-avatar">${escapeHTML(person.name.split(/\s+/).map(n=>n[0]).slice(0,2).join("").toUpperCase())}</span><span><strong>${escapeHTML(person.name)}</strong><small>${escapeHTML(person.employeeNo)}</small></span></div></td><td>${escapeHTML(person.role)}</td><td>${escapeHTML(person.employment)}</td><td>${escapeHTML(assignment)}</td><td>${escapeHTML(subjectNames.length ? subjectNames.join(", ") : "—")}</td><td>${demoAssignments.filter(a=>a.session===academicSession && (a.teacherId===person.id || (!a.teacherId && a.classId===person.classId && person.subjectIds.includes(a.subjectId)))).length} subject(s)</td><td><span class="status-pill status-${person.status === "active" ? "active" : "withdrawn"}">${person.status === "active" ? "Active" : "Inactive"}</span></td><td><button type="button" class="row-action" data-staff-edit="${escapeHTML(person.id)}">Edit</button> <button type="button" class="row-action" data-staff-status="${escapeHTML(person.id)}">${person.status === "active" ? "Deactivate" : "Activate"}</button></td></tr>`;
   }).join("");
   document.getElementById("staffRows").innerHTML = rows;
   document.getElementById("staffCount").textContent = `Showing ${visible.length} of ${demoStaff.length} demo staff`;
   document.getElementById("staffEmpty").hidden = visible.length > 0;
   document.getElementById("staffTableWrap").hidden = visible.length === 0;
+  document.querySelectorAll("[data-staff-edit]").forEach(button=>button.addEventListener("click",()=>openStaffEditor(button.dataset.staffEdit)));
   document.querySelectorAll("[data-staff-status]").forEach(button=>button.addEventListener("click",()=>{
     const person=demoStaff.find(item=>item.id===button.dataset.staffStatus);
     if(!person)return;
@@ -365,27 +366,38 @@ function renderStaffModule() {
     <div class="student-summary-grid"><article class="student-summary-card"><span>Total staff</span><strong>${demoStaff.length}</strong><small>Sample staff directory</small></article><article class="student-summary-card"><span>Teaching staff</span><strong>${teaching}</strong><small>Teachers in the preview</small></article><article class="student-summary-card"><span>Active staff</span><strong>${active}</strong><small>Across both categories</small></article></div>
     <section class="panel student-register-panel"><div class="student-register-heading"><div><h2>Staff directory</h2><p id="staffCount">Showing all demo staff</p></div><span class="updated-label"><span></span> Preview data</span></div>
       <div class="student-filters"><label class="student-search"><span>⌕</span><input id="staffSearch" type="search" placeholder="Search name, staff no., email or role" autocomplete="off"></label><label class="filter-label"><span>Employment</span><select id="staffEmployment"><option value="all">All staff</option><option>Teaching</option><option>Non-teaching</option></select></label><label class="filter-label"><span>Status</span><select id="staffStatus"><option value="all">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label></div>
-      <div class="table-scroll" id="staffTableWrap"><table class="student-table staff-table"><thead><tr><th>Staff member</th><th>Role</th><th>Category</th><th>Class responsibility</th><th>Subjects</th><th>Status</th><th>Action</th></tr></thead><tbody id="staffRows"></tbody></table></div><div class="student-empty" id="staffEmpty" hidden><span>⌕</span><strong>No matching staff</strong><p>Try another search or change the filters.</p></div></section>
+      <div class="table-scroll" id="staffTableWrap"><table class="student-table staff-table"><thead><tr><th>Staff member</th><th>Role</th><th>Category</th><th>Class responsibility</th><th>Subjects</th><th>Workload</th><th>Status</th><th>Action</th></tr></thead><tbody id="staffRows"></tbody></table></div><div class="student-empty" id="staffEmpty" hidden><span>⌕</span><strong>No matching staff</strong><p>Try another search or change the filters.</p></div></section>
     <footer class="page-footer"><span>© 2026 ClassBridge</span><span>Built for better school administration <b>•</b> Nigeria</span></footer>
-    <dialog class="student-dialog" id="staffDialog"><form class="student-form" id="staffForm"><div class="dialog-heading"><div><p class="eyebrow">STAFF DIRECTORY</p><h2>Add staff member</h2><p>Create a teaching or non-teaching profile.</p></div><button type="button" class="dialog-close" data-close-staff>×</button></div>
-      <div class="form-grid"><label class="form-field"><span>Full name <b>*</b></span><input id="staffName" required maxlength="100" placeholder="e.g. Mrs. Grace Okafor"></label><label class="form-field"><span>Employee number <b>*</b></span><input id="staffNumber" required maxlength="30" placeholder="e.g. GF-STAFF-007"></label><label class="form-field"><span>Email address</span><input id="staffEmail" type="email" maxlength="120" placeholder="name@school.com"></label><label class="form-field"><span>Employment category <b>*</b></span><select id="staffCategory" required><option value="Teaching">Teaching</option><option value="Non-teaching">Non-teaching</option></select></label><label class="form-field"><span>Role / designation <b>*</b></span><select id="staffRole" required><option>Teacher</option><option>Head Teacher</option><option>Principal</option><option>Vice Principal</option><option>Accountant</option><option>Administrator</option><option>Secretary</option><option>Librarian</option><option>Laboratory Assistant</option><option>Security</option><option>Cleaner</option><option>Other</option></select></label><label class="form-field" id="staffClassField"><span>Assigned class</span><select id="staffClass"><option value="">Not assigned</option>${demoClasses.map(c=>`<option value="${c.id}">${escapeHTML(c.name)} ${escapeHTML(c.arm)}</option>`).join("")}</select></label><label class="form-field staff-subject-field" id="staffSubjectField"><span>Assigned subject</span><select id="staffSubject"><option value="">Not assigned</option>${demoSubjects.map(s=>`<option value="${s.id}">${escapeHTML(s.name)}</option>`).join("")}</select></label></div>
+    <dialog class="student-dialog" id="staffDialog"><form class="student-form" id="staffForm"><div class="dialog-heading"><div><p class="eyebrow">STAFF DIRECTORY</p><h2 id="staffDialogTitle">Add staff member</h2><p id="staffDialogDescription">Create a teaching or non-teaching profile.</p></div><button type="button" class="dialog-close" data-close-staff>×</button></div>
+      <div class="form-grid"><label class="form-field"><span>Full name <b>*</b></span><input id="staffName" required maxlength="100" placeholder="e.g. Mrs. Grace Okafor"></label><label class="form-field"><span>Employee number <b>*</b></span><input id="staffNumber" required maxlength="30" placeholder="e.g. GF-STAFF-007"></label><label class="form-field"><span>Email address</span><input id="staffEmail" type="email" maxlength="120" placeholder="name@school.com"></label><label class="form-field"><span>Phone number</span><input id="staffPhone" type="tel" maxlength="32" placeholder="+234..."></label><label class="form-field"><span>Employment category <b>*</b></span><select id="staffCategory" required><option value="Teaching">Teaching</option><option value="Non-teaching">Non-teaching</option></select></label><label class="form-field"><span>Role / designation <b>*</b></span><select id="staffRole" required><option>Teacher</option><option>Head Teacher</option><option>Principal</option><option>Vice Principal</option><option>Accountant</option><option>Administrator</option><option>Secretary</option><option>Librarian</option><option>Laboratory Assistant</option><option>Security</option><option>Cleaner</option><option>Other</option></select></label><label class="form-field" id="staffClassField"><span>Assigned class</span><select id="staffClass"><option value="">Not assigned</option>${demoClasses.map(c=>`<option value="${c.id}">${escapeHTML(c.name)} ${escapeHTML(c.arm)}</option>`).join("")}</select></label><label class="form-field staff-subject-field" id="staffSubjectField"><span>Assigned subject</span><select id="staffSubject"><option value="">Not assigned</option>${demoSubjects.map(s=>`<option value="${s.id}">${escapeHTML(s.name)}</option>`).join("")}</select></label></div>
       <p class="form-error" id="staffFormError" role="alert" hidden></p><div class="dialog-actions"><button type="button" class="secondary-button" data-close-staff>Cancel</button><button type="submit" class="primary-button">Add staff</button></div></form></dialog>`;
   renderStaff();
   const search=document.getElementById("staffSearch");
   search.addEventListener("input",e=>{staffFilter.query=e.target.value;renderStaff();});
   document.getElementById("staffEmployment").addEventListener("change",e=>{staffFilter.employment=e.target.value;renderStaff();});
   document.getElementById("staffStatus").addEventListener("change",e=>{staffFilter.status=e.target.value;renderStaff();});
-  document.getElementById("addStaffButton").addEventListener("click",()=>{document.getElementById("staffForm").reset();document.getElementById("staffNumber").value=`GF-STAFF-${String(7+demoStaff.length-6).padStart(3,"0")}`;document.getElementById("staffDialog").showModal();});
+  document.getElementById("addStaffButton").addEventListener("click",()=>{const form=document.getElementById("staffForm");form.reset();form.dataset.editingId="";document.getElementById("staffDialogTitle").textContent="Add staff member";document.getElementById("staffDialogDescription").textContent="Create a teaching or non-teaching profile.";document.getElementById("staffNumber").disabled=false;document.getElementById("staffNumber").value=`GF-STAFF-${String(7+demoStaff.length-6).padStart(3,"0")}`;toggleTeaching();document.getElementById("staffDialog").showModal();});
   document.querySelectorAll("[data-close-staff]").forEach(b=>b.addEventListener("click",()=>document.getElementById("staffDialog").close()));
   const category=document.getElementById("staffCategory");
   const toggleTeaching=()=>{const enabled=category.value==="Teaching";document.getElementById("staffClassField").hidden=!enabled;document.getElementById("staffSubjectField").hidden=!enabled;};
   category.addEventListener("change",toggleTeaching);toggleTeaching();
+  function openStaffEditor(id){
+    const person=demoStaff.find(item=>item.id===id);if(!person)return;
+    const form=document.getElementById("staffForm");form.reset();form.dataset.editingId=id;
+    document.getElementById("staffDialogTitle").textContent="Edit staff profile";document.getElementById("staffDialogDescription").textContent="Update staff details and teaching responsibilities.";
+    document.getElementById("staffName").value=person.name;document.getElementById("staffNumber").value=person.employeeNo;document.getElementById("staffNumber").disabled=true;
+    document.getElementById("staffEmail").value=person.email||"";document.getElementById("staffPhone").value=person.phone||"";
+    document.getElementById("staffCategory").value=person.employment;document.getElementById("staffRole").value=person.role;
+    document.getElementById("staffClass").value=person.classId||"";document.getElementById("staffSubject").value=person.subjectIds?.[0]||"";
+    toggleTeaching();document.getElementById("staffFormError").hidden=true;document.getElementById("staffDialog").showModal();
+  }
   document.getElementById("staffForm").addEventListener("submit",event=>{
     event.preventDefault();
     const name=document.getElementById("staffName").value.trim(), employeeNo=document.getElementById("staffNumber").value.trim(), email=document.getElementById("staffEmail").value.trim();
     const error=document.getElementById("staffFormError");
-    if(demoStaff.some(s=>s.employeeNo.toLowerCase()===employeeNo.toLowerCase())){error.textContent="That employee number already exists.";error.hidden=false;return;}
-    if(email && demoStaff.some(s=>s.email.toLowerCase()===email.toLowerCase())){error.textContent="That email is already in use in this preview.";error.hidden=false;return;}
+    const editingId=event.currentTarget.dataset.editingId||"";
+    if(demoStaff.some(s=>s.id!==editingId && s.employeeNo.toLowerCase()===employeeNo.toLowerCase())){error.textContent="That employee number already exists.";error.hidden=false;return;}
+    if(email && demoStaff.some(s=>s.id!==editingId && s.email.toLowerCase()===email.toLowerCase())){error.textContent="That email is already in use in this preview.";error.hidden=false;return;}
     const employment=document.getElementById("staffCategory").value;
     const classId=employment==="Teaching"?document.getElementById("staffClass").value:"";
     const subjectId=employment==="Teaching"?document.getElementById("staffSubject").value:"";
@@ -394,9 +406,11 @@ function renderStaffModule() {
       error.hidden=false;
       return;
     }
-    demoStaff.push({id:`st-demo-${demoStaff.length+1}`,employeeNo,name,email,role:document.getElementById("staffRole").value,employment,classId,subjectIds:subjectId?[subjectId]:[],status:"active"});
+    const phone=document.getElementById("staffPhone").value.trim();
+    if(editingId){const person=demoStaff.find(s=>s.id===editingId);Object.assign(person,{name,email,phone,role:document.getElementById("staffRole").value,employment,classId,subjectIds:subjectId?[subjectId]:[]});}
+    else demoStaff.push({id:`st-demo-${demoStaff.length+1}`,employeeNo,name,email,phone,role:document.getElementById("staffRole").value,employment,classId,subjectIds:subjectId?[subjectId]:[],status:"active"});
     staffFilter={query:"",employment:"all",status:"all"};
-    document.getElementById("staffDialog").close();renderStaffModule();notify("Staff member added to this demo session only.");
+    document.getElementById("staffNumber").disabled=false;document.getElementById("staffDialog").close();renderStaffModule();notify(editingId?"Staff profile updated in this demo session only.":"Staff member added to this demo session only.");
   });
 }
 
