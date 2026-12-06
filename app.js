@@ -169,7 +169,7 @@ function openStudentDialog() {
   });
   const dialog = document.getElementById("studentDialog");
   document.getElementById("studentForm").reset();
-  const usedNumbers = students.map(student => /^GS-2026-(\\d+)$/i.exec(student.admission)?.[1]).filter(Boolean).map(Number);
+  const usedNumbers = students.map(student => /^GS-2026-(\d+)$/i.exec(student.admission)?.[1]).filter(Boolean).map(Number);
   const nextNumber = String(Math.max(240, ...usedNumbers) + 1).padStart(4, "0");
   document.getElementById("admissionNumber").value = `GS-2026-${nextNumber}`;
   document.getElementById("studentFormError").hidden = true;
