@@ -668,6 +668,27 @@ function renderSchoolSettings() {
   });
 }
 
+
+let setupDraft={name:"Greenfield School",session:"2026/2027",level:"Primary",terms:"Three terms",classes:"Nursery 1, Nursery 2, Primary 1, Primary 2"};
+let setupStep=1;
+function renderSchoolSetupWizard(){
+ const labels=["School profile","Academic structure","Classes","Review"];
+ let body="";
+ if(setupStep===1) body='<label class="form-field"><span>School name *</span><input id="setupName" required maxlength="120" value="'+escapeHTML(setupDraft.name)+'"></label>';
+ if(setupStep===2) body='<div class="settings-form-grid"><label class="form-field"><span>Academic session</span><select id="setupSession"><option>2026/2027</option><option>2027/2028</option><option>2025/2026</option></select></label><label class="form-field"><span>School levels</span><select id="setupLevel"><option>Nursery</option><option>Primary</option><option>JSS</option><option>SSS</option><option>Nursery, Primary</option><option>Primary, JSS, SSS</option></select></label><label class="form-field"><span>Academic terms</span><select id="setupTerms"><option>Three terms</option><option>Two semesters</option></select></label></div>';
+ if(setupStep===3) body='<label class="form-field"><span>Class names (separate with commas)</span><textarea id="setupClasses" rows="4">'+escapeHTML(setupDraft.classes)+'</textarea></label>';
+ if(setupStep===4) body='<div class="setup-review-grid"><div><small>School</small><strong>'+escapeHTML(setupDraft.name)+'</strong></div><div><small>Session</small><strong>'+escapeHTML(setupDraft.session)+'</strong></div><div><small>Levels</small><strong>'+escapeHTML(setupDraft.level)+'</strong></div><div><small>Terms</small><strong>'+escapeHTML(setupDraft.terms)+'</strong></div><div><small>Classes</small><strong>'+escapeHTML(setupDraft.classes)+'</strong></div></div><div class="notice setup-demo-note"><span class="notice-symbol">i</span><span>Demo only. Finishing does not create live school records or write to D1.</span></div>';
+ pageContent.innerHTML='<div class="page-heading"><div><p class="eyebrow">CLASSBRIDGE · FIRST-TIME SETUP</p><h1>Set up your school</h1><p class="subheading">Prepare your school workspace in four short steps.</p></div></div><div class="setup-stepper">'+labels.map((x,i)=>'<div class="setup-step '+(i+1===setupStep?'current':i+1<setupStep?'complete':'')+'"><span>'+(i+1<setupStep?'✓':i+1)+'</span><small>'+x+'</small></div>').join('')+'</div><section class="panel setup-panel"><div class="panel-heading"><div><p class="eyebrow">STEP '+setupStep+' OF 4</p><h2>'+labels[setupStep-1]+'</h2><p>'+['Enter the official name of your school.','Choose the academic structure.','List the classes your school operates.','Review the details before finishing.'][setupStep-1]+'</p></div></div><div class="setup-step-body">'+body+'</div><div class="setup-actions">'+(setupStep>1?'<button class="secondary-button" id="setupBack">Back</button>':'<span></span>')+'<button class="primary-button" id="setupNext">'+(setupStep===4?'Finish setup':'Continue')+'</button></div></section><footer class="page-footer"><span>© 2026 ClassBridge</span><span>School setup preview · Nigeria</span></footer>';
+ document.getElementById("setupBack")?.addEventListener("click",()=>{captureSetup();setupStep--;renderSchoolSetupWizard();});
+ document.getElementById("setupNext").addEventListener("click",()=>{if(!captureSetup())return;if(setupStep<4){setupStep++;renderSchoolSetupWizard();return;}schoolSettingsDraft.name=setupDraft.name;schoolSettingsDraft.session=setupDraft.session;document.querySelector(".school-name strong").textContent=setupDraft.name;notify("School setup completed in this demo session only.");showPage("settings");});
+}
+function captureSetup(){
+ if(setupStep===1){const x=document.getElementById("setupName");if(!x.reportValidity())return false;setupDraft.name=x.value.trim();}
+ if(setupStep===2){setupDraft.session=document.getElementById("setupSession").value;setupDraft.level=document.getElementById("setupLevel").value;setupDraft.terms=document.getElementById("setupTerms").value;}
+ if(setupStep===3){setupDraft.classes=document.getElementById("setupClasses").value.trim();if(!setupDraft.classes){notify("Enter at least one class.");return false;}}
+ return true;
+}
+
 function showPage(page) {
   if (page === "overview") {
     window.location.hash = "";
@@ -678,6 +699,12 @@ function showPage(page) {
     button.classList.toggle("active", button.dataset.page === page);
   });
   sidebar.classList.remove("open");
+  if (page === "setup") {
+    breadcrumbPage.textContent = "School setup";
+    renderSchoolSetupWizard();
+    window.location.hash = page;
+    return;
+  }
   if (page === "settings") {
     breadcrumbPage.textContent = "School settings";
     renderSchoolSettings();
