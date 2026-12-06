@@ -52,6 +52,30 @@ function statusLabel(status) {
   return ({ active: "Active", withdrawn: "Withdrawn", graduated: "Graduated", transferred: "Transferred", archived: "Archived" })[status] || status;
 }
 
+function exportVisibleStudents() {
+  const query = studentFilter.query.trim().toLowerCase();
+  const visible = students.filter(student => {
+    const matchesQuery = !query || [studentName(student), student.admission, student.className].join(" ").toLowerCase().includes(query);
+    const matchesClass = studentFilter.className === "all" || student.className === studentFilter.className;
+    const matchesStatus = studentFilter.status === "all" || student.status === studentFilter.status;
+    return matchesQuery && matchesClass && matchesStatus;
+  });
+  const fields = ["Student name", "Admission number", "Class / arm", "Status", "Date of birth"];
+  const csvCell = value => '"' + String(value ?? "").replace(/"/g, '""') + '"';
+  const rows = visible.map(student => [studentName(student), student.admission, student.className, statusLabel(student.status), student.dob || ""]);
+  const csv = [fields, ...rows].map(row => row.map(csvCell).join(",")).join("\\r\\n");
+  const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "classbridge-students.csv";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  showToast(`Exported ${visible.length} student record${visible.length === 1 ? "" : "s"}`);
+}
+
 function renderStudentRows() {
   const query = studentFilter.query.trim().toLowerCase();
   const visible = students.filter(student => {
@@ -143,7 +167,7 @@ function renderStudents() {
   pageContent.innerHTML = `
     <div class="page-heading">
       <div><p class="eyebrow">GREENFIELD SCHOOL · DEMO WORKSPACE</p><h1>Students</h1><p class="subheading">Manage learner profiles, admission details and class placement.</p></div>
-      <div class="student-page-actions"><button class="secondary-button" id="openPromotionButton" type="button">⇧ Promote learners</button><button class="primary-button" id="addStudentButton">＋ <span>Register student</span></button></div>
+      <div class="student-page-actions"><button class="secondary-button" id="exportStudentsButton" type="button">↓ Export CSV</button><button class="secondary-button" id="openPromotionButton" type="button">⇧ Promote learners</button><button class="primary-button" id="addStudentButton">＋ <span>Register student</span></button></div>
     </div>
     <div class="notice"><span class="notice-symbol">i</span><span><strong>Demo workspace</strong> — these are synthetic records. New entries stay in this browser session only; nothing is saved to ClassBridge D1 or a live school account.</span></div>
     <div class="student-summary-grid">
@@ -201,6 +225,7 @@ function renderStudents() {
   studentFilter = { query: "", className: "all", status: "all" };
   renderStudentRows();
   document.getElementById("addStudentButton").addEventListener("click", openStudentDialog);
+  document.getElementById("exportStudentsButton").addEventListener("click", exportVisibleStudents);
   document.getElementById("studentSearch").addEventListener("input", event => {
     studentFilter.query = event.target.value;
     renderStudentRows();
