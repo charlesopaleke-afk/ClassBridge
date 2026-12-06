@@ -36,7 +36,7 @@ export CLOUDFLARE_ACCOUNT_ID='75ace7fc5e909a13b22abc2fa3fbe69d'
 npm run backup:create
 ```
 
-The Cloudflare API token needs only the account-level permissions required for D1 read/export and R2 object read/write. Do not use a Global API Key. The repository also provides a manual GitHub Actions backup workflow. It installs the exact Wrangler version `4.171.0` ephemerally in the hosted runner; it does not modify the project lockfile or deploy the Worker.
+The Cloudflare API token needs only the account-level permissions required for D1 read/export and R2 object read/write. Do not use a Global API Key. The backup key parser accepts canonical base64 or 64-character hexadecimal. For hexadecimal keys copied from byte generators, spaces and line breaks between bytes (and an optional `0x` prefix) are normalized automatically; never include the key in logs or chat. The repository also provides a manual GitHub Actions backup workflow. It installs the exact Wrangler version `4.171.0` ephemerally in the hosted runner; it does not modify the project lockfile or deploy the Worker.
 
 ## Run the backup from GitHub Actions
 
