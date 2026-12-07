@@ -10,11 +10,11 @@ function mockEnv({ fail = false } = {}) {
   return {
     DB: {
       prepare(sql) {
-        assert.match(sql, /schema_migrations/);
+        assert.equal(sql, "SELECT 1 AS ready");
         return {
           async first() {
             if (fail) throw new Error("sensitive database error detail");
-            return { table_count: 26, schema_version: "0003" };
+            return { ready: 1 };
           }
         };
       }
@@ -35,21 +35,20 @@ test("root exposes only public service metadata", async () => {
   assert.equal(JSON.stringify(body).includes("secret"), false);
 });
 
-test("health reports schema metadata without exposing credentials", async () => {
+test("health exposes only minimal service status after a successful D1 probe", async () => {
   const response = await worker.fetch(request("/health"), mockEnv());
   const body = await response.json();
   assert.equal(response.status, 200);
-  assert.equal(body.database.status, "connected");
-  assert.equal(body.database.schema_version, "0003");
-  assert.equal(body.authentication, "not-configured");
-  assert.equal(JSON.stringify(body).includes("sensitive"), false);
+  assert.deepEqual(body, { service: "ClassBridge API", status: "ok" });
+  assert.equal(JSON.stringify(body).includes("schema_version"), false);
+  assert.equal(JSON.stringify(body).includes("authentication"), false);
 });
 
 test("health fails closed and does not leak database exception details", async () => {
   const response = await worker.fetch(request("/health"), mockEnv({ fail: true }));
   const body = await response.json();
   assert.equal(response.status, 503);
-  assert.deepEqual(body.database, { status: "unavailable" });
+  assert.deepEqual(body, { service: "ClassBridge API", status: "degraded" });
   assert.equal(JSON.stringify(body).includes("sensitive"), false);
 });
 

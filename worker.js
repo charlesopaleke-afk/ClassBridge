@@ -28,27 +28,17 @@ export default {
 
     if (url.pathname === "/health") {
       try {
-        const state = await env.DB.prepare(
-          "SELECT (SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name != '_cf_KV') AS table_count, (SELECT version FROM schema_migrations ORDER BY applied_at DESC LIMIT 1) AS schema_version"
-        ).first();
-
+        // Keep public health output deliberately minimal. Detailed dependency
+        // diagnostics belong in authenticated operational monitoring.
+        await env.DB.prepare("SELECT 1 AS ready").first();
         return respond({
           service: "ClassBridge API",
-          status: "ok",
-          stage: "database-foundation",
-          database: {
-            status: "connected",
-            schema_version: state?.schema_version ?? null,
-            tables: state?.table_count ?? 0
-          },
-          authentication: "not-configured",
-          backup_storage: "bound_not_implemented"
+          status: "ok"
         });
       } catch {
         return respond({
           service: "ClassBridge API",
-          status: "degraded",
-          database: { status: "unavailable" }
+          status: "degraded"
         }, 503);
       }
     }
