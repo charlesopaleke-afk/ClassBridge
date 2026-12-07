@@ -59,6 +59,8 @@ D1 is the initial pilot database, not an unconditional forever choice. Review it
 - [Security and privacy baseline](SECURITY.md)
 - [Authentication decision](AUTH_DECISION.md)
 - [Authentication compatibility spike](AUTH_SPIKE.md)
+- [Request-scoped Better Auth D1 factory](auth.mjs)
+- [Better Auth factory configuration tests](auth.test.mjs)
 - [School authorization policy](AUTHORIZATION_POLICY.md)
 - [Initial D1 migration](0001_initial.sql)
 - [Assessment and results migration](0002_assessments_and_results.sql)

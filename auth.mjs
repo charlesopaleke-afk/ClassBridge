@@ -1,0 +1,96 @@
+import { betterAuth } from "better-auth";
+
+function requireHttpsOrigin(value, label) {
+  if (typeof value !== "string" || value.length === 0) {
+    throw new Error(`Missing ${label}.`);
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new Error(`${label} must be a valid HTTPS origin.`);
+  }
+
+  if (
+    parsed.protocol !== "https:" ||
+    parsed.username ||
+    parsed.password ||
+    parsed.pathname !== "/" ||
+    parsed.search ||
+    parsed.hash
+  ) {
+    throw new Error(`${label} must be an HTTPS origin without a path or credentials.`);
+  }
+
+  return parsed.origin;
+}
+
+function parseTrustedOrigins(value, baseOrigin) {
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new Error("BETTER_AUTH_TRUSTED_ORIGINS must contain an explicit origin allowlist.");
+  }
+
+  const origins = [...new Set(value.split(",").map((item) => item.trim()).filter(Boolean))]
+    .map((item) => requireHttpsOrigin(item, "Each trusted origin"));
+
+  if (!origins.includes(baseOrigin)) {
+    throw new Error("BETTER_AUTH_TRUSTED_ORIGINS must include BETTER_AUTH_URL.");
+  }
+
+  return origins;
+}
+
+/**
+ * Construct a Better Auth instance for one Worker request environment.
+ *
+ * Deliberately not wired into worker.js yet. The compatibility spike keeps
+ * authentication routes disabled until the D1 schema, session lifecycle,
+ * email delivery and failure-mode tests have passed.
+ */
+export function createClassBridgeAuth(env) {
+  if (
+    !env?.DB ||
+    typeof env.DB.prepare !== "function" ||
+    typeof env.DB.batch !== "function"
+  ) {
+    throw new Error("A valid Cloudflare D1 binding is required.");
+  }
+
+  const secret = env.BETTER_AUTH_SECRET;
+  if (typeof secret !== "string" || new TextEncoder().encode(secret).length < 32) {
+    throw new Error("BETTER_AUTH_SECRET must contain at least 32 bytes.");
+  }
+
+  const baseOrigin = requireHttpsOrigin(env.BETTER_AUTH_URL, "BETTER_AUTH_URL");
+  const trustedOrigins = parseTrustedOrigins(
+    env.BETTER_AUTH_TRUSTED_ORIGINS,
+    baseOrigin
+  );
+
+  return betterAuth({
+    appName: "ClassBridge",
+    database: env.DB,
+    secret,
+    baseURL: baseOrigin,
+    trustedOrigins,
+    emailAndPassword: {
+      enabled: false
+    },
+    session: {
+      expiresIn: 60 * 60 * 24 * 7,
+      updateAge: 60 * 60 * 24
+    },
+    advanced: {
+      ipAddress: {
+        ipAddressHeaders: ["cf-connecting-ip"]
+      },
+      useSecureCookies: true,
+      defaultCookieAttributes: {
+        httpOnly: true,
+        secure: true,
+        sameSite: "lax"
+      }
+    }
+  });
+}
