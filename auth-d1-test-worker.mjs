@@ -35,6 +35,7 @@ export default {
         const { toBeCreated, toBeAdded, runMigrations } = await getMigrations(auth.options);
         await runMigrations();
         await env.DB.prepare("CREATE TABLE IF NOT EXISTS __test_email_outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, email TEXT NOT NULL, url TEXT NOT NULL, token TEXT NOT NULL, createdAt TEXT NOT NULL)").run();
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS __test_batch_probe (id INTEGER PRIMARY KEY AUTOINCREMENT, value TEXT NOT NULL)").run();
         return json({
           status: "migrated",
           createdTables: toBeCreated.map((item) => item.table),
@@ -80,6 +81,22 @@ export default {
       } catch (error) {
         return json({ error: "schema_inspection_failed", message: error instanceof Error ? error.message : "unknown" }, 500);
       }
+    }
+
+    if (url.pathname === "/__test/batch-rollback") {
+      if (request.method !== "POST" || !authorized(request, env)) return json({ error: "not_found" }, 404);
+      await env.DB.prepare("DELETE FROM __test_batch_probe").run();
+      let failed = false;
+      try {
+        await env.DB.batch([
+          env.DB.prepare("INSERT INTO __test_batch_probe (value) VALUES (?)").bind("must-roll-back"),
+          env.DB.prepare("INSERT INTO __classbridge_forced_batch_failure__ (value) VALUES (?)").bind("force-error")
+        ]);
+      } catch {
+        failed = true;
+      }
+      const result = await env.DB.prepare("SELECT COUNT(*) AS count FROM __test_batch_probe").first();
+      return json({ failed, committedCount: Number(result?.count || 0) });
     }
 
     if (url.pathname === "/__test/expire-session") {

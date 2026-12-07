@@ -109,6 +109,16 @@ try {
   );
   process.stdout.write("Better Auth 1.7.29 local D1 schema snapshot: " + JSON.stringify(schema.tables) + "\\n");
 
+  const batchRollbackResponse = await request("/__test/batch-rollback", {
+    method: "POST",
+    headers: { "x-classbridge-test-control": controlToken }
+  });
+  await assertStatus(batchRollbackResponse, 200);
+  assert.deepEqual(await batchRollbackResponse.json(), {
+    failed: true,
+    committedCount: 0
+  }, "D1 must roll back every statement when any statement in a batch fails");
+
   const email = `auth-d1-${Date.now()}@example.invalid`;
   const signupResponse = await request("/api/auth/sign-up/email", {
     method: "POST",
