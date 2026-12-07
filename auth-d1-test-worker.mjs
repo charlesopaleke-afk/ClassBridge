@@ -10,38 +10,6 @@ function authorized(request, env) {
   return request.headers.get("x-classbridge-test-control") === env.TEST_CONTROL_TOKEN;
 }
 
-function databaseForRequest(env, request) {
-  const failureLabel = request.headers.get("x-classbridge-test-fail-batch");
-  let injected = false;
-  return new Proxy(env.DB, {
-    get(target, property) {
-      if (property === "batch") {
-        return async (statements) => {
-          if (!failureLabel || injected) return target.batch(statements);
-          injected = true;
-          try {
-            // The invalid final statement forces the real D1 batch to roll
-            // back all preceding statements in that same batch.
-            return await target.batch([
-              ...statements,
-              target.prepare("INSERT INTO __classbridge_forced_batch_failure__ (value) VALUES ('fail')")
-            ]);
-          } catch (error) {
-            await env.DB.prepare(
-              "INSERT INTO __test_fault_log (operation, createdAt) VALUES (?, ?)"
-            ).bind(failureLabel, new Date().toISOString()).run();
-            throw error;
-          }
-        };
-      }
-      const value = Reflect.get(target, property, target);
-      // Preserve constructor identity so Better Auth still detects the native D1 binding.
-      if (property === "constructor") return value;
-      return typeof value === "function" ? value.bind(target) : value;
-    }
-  });
-}
-
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -50,8 +18,7 @@ export default {
         "INSERT INTO __test_email_outbox (kind, email, url, token, createdAt) VALUES (?, ?, ?, ?, ?)"
       ).bind(kind, user.email, url, token, new Date().toISOString()).run();
     };
-    const authEnv = { ...env, DB: databaseForRequest(env, request) };
-    const auth = createClassBridgeAuth(authEnv, {
+    const auth = createClassBridgeAuth(env, {
       emailAndPasswordEnabled: true,
       sendVerificationEmail: captureEmail("verification"),
       sendResetPassword: captureEmail("reset"),
@@ -68,7 +35,7 @@ export default {
         const { toBeCreated, toBeAdded, runMigrations } = await getMigrations(auth.options);
         await runMigrations();
         await env.DB.prepare("CREATE TABLE IF NOT EXISTS __test_email_outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, email TEXT NOT NULL, url TEXT NOT NULL, token TEXT NOT NULL, createdAt TEXT NOT NULL)").run();
-        await env.DB.prepare("CREATE TABLE IF NOT EXISTS __test_fault_log (id INTEGER PRIMARY KEY AUTOINCREMENT, operation TEXT NOT NULL, createdAt TEXT NOT NULL)").run();
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS __test_batch_probe (id INTEGER PRIMARY KEY AUTOINCREMENT, value TEXT NOT NULL)").run();
         return json({
           status: "migrated",
           createdTables: toBeCreated.map((item) => item.table),
@@ -116,30 +83,20 @@ export default {
       }
     }
 
-    if (url.pathname === "/__test/state") {
-      if (request.method !== "GET" || !authorized(request, env)) return json({ error: "not_found" }, 404);
-      const email = url.searchParams.get("email");
-      if (!email || email.length > 254) return json({ error: "invalid_query" }, 400);
-      const user = await env.DB.prepare("SELECT id FROM user WHERE email = ?").bind(email).first();
-      if (!user) return json({ userCount: 0, accountCount: 0, sessionCount: 0 });
-      const [accounts, sessions] = await Promise.all([
-        env.DB.prepare("SELECT COUNT(*) AS count FROM account WHERE userId = ?").bind(user.id).first(),
-        env.DB.prepare("SELECT COUNT(*) AS count FROM session WHERE userId = ?").bind(user.id).first()
-      ]);
-      return json({
-        userCount: 1,
-        accountCount: Number(accounts?.count || 0),
-        sessionCount: Number(sessions?.count || 0)
-      });
-    }
-
-    if (url.pathname === "/__test/faults") {
-      if (request.method !== "GET" || !authorized(request, env)) return json({ error: "not_found" }, 404);
-      const operation = url.searchParams.get("operation");
-      if (!operation || operation.length > 40) return json({ error: "invalid_query" }, 400);
-      const result = await env.DB.prepare("SELECT COUNT(*) AS count FROM __test_fault_log WHERE operation = ?")
-        .bind(operation).first();
-      return json({ count: Number(result?.count || 0) });
+    if (url.pathname === "/__test/batch-rollback") {
+      if (request.method !== "POST" || !authorized(request, env)) return json({ error: "not_found" }, 404);
+      await env.DB.prepare("DELETE FROM __test_batch_probe").run();
+      let failed = false;
+      try {
+        await env.DB.batch([
+          env.DB.prepare("INSERT INTO __test_batch_probe (value) VALUES (?)").bind("must-roll-back"),
+          env.DB.prepare("INSERT INTO __classbridge_forced_batch_failure__ (value) VALUES (?)").bind("force-error")
+        ]);
+      } catch {
+        failed = true;
+      }
+      const result = await env.DB.prepare("SELECT COUNT(*) AS count FROM __test_batch_probe").first();
+      return json({ failed, committedCount: Number(result?.count || 0) });
     }
 
     if (url.pathname === "/__test/expire-session") {
