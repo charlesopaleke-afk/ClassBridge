@@ -32,5 +32,8 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
+      - name: Build Worker without deploying
+        run: npm run worker:build
+
       - name: Run complete test and security suite
         run: npm run test:all
