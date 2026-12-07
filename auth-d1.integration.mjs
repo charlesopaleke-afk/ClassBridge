@@ -40,6 +40,19 @@ async function assertStatus(response, expected) {
   }
 }
 
+async function capturedEmail(kind, email) {
+  const path = `/__test/emails?kind=${kind}&email=${encodeURIComponent(email)}`;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const response = await request(path, {
+      headers: { "x-classbridge-test-control": controlToken }
+    });
+    if (response.ok) return response.json();
+    if (response.status !== 404) await assertStatus(response, 200);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error(`Timed out waiting for captured ${kind} email for ${email}`);
+}
+
 async function request(path, options = {}) {
   return fetch(`${baseUrl}${path}`, {
     ...options,
@@ -76,12 +89,7 @@ try {
   const signup = await signupResponse.json();
   assert.equal(signup.user.email, email);
 
-  const verificationEmailResponse = await request(
-    `/__test/emails?kind=verification&email=${encodeURIComponent(email)}`,
-    { headers: { "x-classbridge-test-control": controlToken } }
-  );
-  await assertStatus(verificationEmailResponse, 200);
-  const verificationEmail = await verificationEmailResponse.json();
+  const verificationEmail = await capturedEmail("verification", email);
   assert.equal(verificationEmail.email, email);
   assert.ok(verificationEmail.token.length > 10);
 
@@ -142,12 +150,7 @@ try {
   });
   await assertStatus(resetRequest, 200);
 
-  const resetEmailResponse = await request(
-    `/__test/emails?kind=reset&email=${encodeURIComponent(email)}`,
-    { headers: { "x-classbridge-test-control": controlToken } }
-  );
-  await assertStatus(resetEmailResponse, 200);
-  const resetEmail = await resetEmailResponse.json();
+  const resetEmail = await capturedEmail("reset", email);
   assert.ok(resetEmail.token.length > 10);
 
   const newPassword = ["ClassBridge", "Reset", "Pass", 456, "!"].join("-");
@@ -178,13 +181,8 @@ try {
     body: JSON.stringify({ email, redirectTo: origin + "/reset" })
   });
   await assertStatus(expiredResetRequest, 200);
-  const expiredResetEmailResponse = await request(
-    `/__test/emails?kind=reset&email=${encodeURIComponent(email)}`,
-    { headers: { "x-classbridge-test-control": controlToken } }
-  );
-  await assertStatus(expiredResetEmailResponse, 200);
-  const expiredResetEmail = await expiredResetEmailResponse.json();
-  await new Promise((resolve) => setTimeout(resolve, 3_000));
+  const expiredResetEmail = await capturedEmail("reset", email);
+  await new Promise((resolve) => setTimeout(resolve, 6_000));
 
   const expiredResetResponse = await request("/api/auth/reset-password", {
     method: "POST",
