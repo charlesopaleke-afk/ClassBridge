@@ -103,3 +103,24 @@ test("keeps password authentication disabled unless explicitly enabled for isola
   assert.equal(disabled.options.emailAndPassword.enabled, false);
   assert.equal(enabled.options.emailAndPassword.enabled, true);
 });
+
+test("accepts only callable test email callbacks and positive token lifetimes", () => {
+  assert.throws(
+    () => createClassBridgeAuth(env(), { sendVerificationEmail: "not-a-function" }),
+    /sendVerificationEmail must be a function/
+  );
+  assert.throws(
+    () => createClassBridgeAuth(env(), { resetPasswordTokenExpiresIn: 0 }),
+    /positive integer/
+  );
+  const auth = createClassBridgeAuth(env(), {
+    emailAndPasswordEnabled: true,
+    sendVerificationEmail: async () => {},
+    sendResetPassword: async () => {},
+    sendVerificationOnSignUp: true,
+    emailVerificationExpiresIn: 2,
+    resetPasswordTokenExpiresIn: 10
+  });
+  assert.equal(auth.options.emailVerification.sendOnSignUp, true);
+  assert.equal(typeof auth.options.emailAndPassword.sendResetPassword, "function");
+});
