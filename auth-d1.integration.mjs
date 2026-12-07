@@ -79,6 +79,36 @@ try {
   assert.ok(migration.createdTables.includes("account"));
   assert.ok(migration.createdTables.includes("verification"));
 
+  const schemaResponse = await request("/__test/schema", {
+    headers: { "x-classbridge-test-control": controlToken }
+  });
+  await assertStatus(schemaResponse, 200);
+  const schema = await schemaResponse.json();
+  const requiredColumns = {
+    user: ["id", "name", "email", "emailVerified", "createdAt", "updatedAt"],
+    session: ["id", "expiresAt", "token", "createdAt", "updatedAt", "userId"],
+    account: ["id", "accountId", "providerId", "userId", "password", "createdAt", "updatedAt"],
+    verification: ["id", "identifier", "value", "expiresAt", "createdAt", "updatedAt"]
+  };
+  for (const [table, expectedColumns] of Object.entries(requiredColumns)) {
+    const actual = schema.tables[table]?.columns.map((column) => column.name) || [];
+    for (const column of expectedColumns) {
+      assert.ok(actual.includes(column), `Better Auth ${table} table must contain ${column}`);
+    }
+    assert.ok(schema.tables[table].sql, `Better Auth ${table} table definition must exist`);
+  }
+  const hasUniqueIndex = (table, columns) => schema.tables[table].indexes.some(
+    (index) => index.unique && index.columns.join(",") === columns.join(",")
+  );
+  assert.ok(hasUniqueIndex("user", ["email"]), "user.email must have a unique index");
+  assert.ok(hasUniqueIndex("session", ["token"]), "session.token must have a unique index");
+  assert.ok(
+    schema.tables.account.columns.some((column) => column.name === "providerId") &&
+    schema.tables.account.columns.some((column) => column.name === "accountId"),
+    "account table must retain provider and external account identifiers"
+  );
+  process.stdout.write("Better Auth 1.7.29 local D1 schema snapshot: " + JSON.stringify(schema.tables) + "\\n");
+
   const email = `auth-d1-${Date.now()}@example.invalid`;
   const signupResponse = await request("/api/auth/sign-up/email", {
     method: "POST",
