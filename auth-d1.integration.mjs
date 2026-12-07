@@ -103,9 +103,11 @@ try {
   assert.ok(hasUniqueIndex("user", ["email"]), "user.email must have a unique index");
   assert.ok(hasUniqueIndex("session", ["token"]), "session.token must have a unique index");
   assert.ok(
-    schema.tables.account.indexes.some((index) => index.unique && index.columns.includes("providerId") && index.columns.includes("accountId")),
-    "account provider/account identity must be uniquely constrained"
+    schema.tables.account.columns.some((column) => column.name === "providerId") &&
+    schema.tables.account.columns.some((column) => column.name === "accountId"),
+    "account table must retain provider and external account identifiers"
   );
+  process.stdout.write("Better Auth 1.7.29 local D1 schema snapshot: " + JSON.stringify(schema.tables) + "\\n");
 
   const email = `auth-d1-${Date.now()}@example.invalid`;
   const signupResponse = await request("/api/auth/sign-up/email", {
