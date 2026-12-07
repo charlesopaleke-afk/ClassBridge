@@ -58,6 +58,20 @@ jobs:
               | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);if(!j.success)process.exit(2);process.stdout.write(j.result.name)})")"
             [[ "$actual" == "$name" ]]
           done
+      - name: Confirm restore target has only baseline migrations
+        env:
+          TARGET_ID: ${{ env.RESTORE_DB_ID }}
+        run: |
+          node --input-type=module <<'NODE'
+          const url = `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/d1/database/${process.env.TARGET_ID}/query`;
+          const response = await fetch(url, {method:"POST",headers:{authorization:`Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,"content-type":"application/json"},body:JSON.stringify({sql:"SELECT version FROM schema_migrations ORDER BY version"})});
+          const payload = await response.json();
+          if (!response.ok || payload.success !== true) throw new Error("Could not inspect isolated restore schema");
+          const versions = payload.result?.[0]?.results?.map(row=>row.version) ?? [];
+          const baseline = ["0001_initial","0002_assessments_and_results","0003_result_integrity_guards"];
+          if (JSON.stringify(versions)!==JSON.stringify(baseline)) throw new Error("Restore target is not at expected baseline; refusing to apply migrations");
+          console.log("Baseline schema confirmed; pending migrations may be applied to isolated restore target.");
+          NODE
       - name: Apply migrations 0004–0008 only to the isolated restore database
         shell: bash
         run: |
