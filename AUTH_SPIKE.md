@@ -80,8 +80,8 @@ Cloudflare installation guidance: https://developers.cloudflare.com/workers/wran
 | Registration | Valid request succeeds; invalid and duplicate requests are handled safely |
 | Passwords | Passwords are never stored or logged in plaintext |
 | Sessions | Cookie issuance, lookup, expiry, logout and revocation work |
-| Recovery | Reset token expires, is single-use and cannot be replayed |
-| Verification | Verification token expires and cannot be reused |
+| Recovery | Captured reset token expires, is consumed once and cannot be replayed |
+| Verification | Captured verification token expires and is rejected; token binding/replay semantics are characterized separately |
 | D1 failures | Injected failures do not leave unsafe partial account/session state |
 | Origin/CSRF | Untrusted origins and invalid state-changing requests are rejected |
 | Rate limits | Sign-in, registration, reset and verification are throttled |
@@ -109,4 +109,11 @@ The suite asks Better Auth's pinned programmatic migrator to create its schema t
 
 Important dependency finding: Better Auth's early 1.7 migration introspection used SQLite table-valued PRAGMA functions that the Cloudflare D1 Worker binding rejected. Upstream fixed this in Better Auth 1.7.2 by adding D1-specific portable index introspection (upstream PR #10875). Our pinned 1.7.29 includes the later fix; this is why the migration test must run through a Worker binding, not just a local SQLite CLI query.
 
-This harness is a local compatibility gate only. It does not prove remote Cloudflare D1 behavior, and it does not authorize applying auth schema to the shared production database. Password-reset and email-verification token lifecycle tests remain blocked on a test-only email capture callback and are not enabled by this change.
+This harness is a local compatibility gate only. It does not prove remote Cloudflare D1 behavior, and it does not authorize applying auth schema to the shared production database. The local harness now captures verification and password-reset emails in a D1-backed test-only outbox. It tests expired verification-token rejection, password-reset token consumption/replay rejection, and expired reset-token rejection. The outbox and its token-retrieval endpoint exist only in the isolated test Worker.
+
+
+## Captured-email token lifecycle tests
+
+The isolated Worker injects test-only `sendVerificationEmail` and `sendResetPassword` callbacks. They write the email type, recipient, URL and token into a local D1 outbox table; a guarded test-only endpoint retrieves those records for assertions. This is not an email provider and cannot send external mail.
+
+The suite checks that an expired verification URL is rejected, a reset token succeeds once and cannot be replayed, and an expired reset token is rejected. Better Auth verification links are signed and account-bound; this test does not claim they are one-use. No email callbacks are passed by the production factory unless explicitly supplied, and password auth remains disabled by default.
