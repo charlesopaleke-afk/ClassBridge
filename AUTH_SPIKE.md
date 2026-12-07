@@ -14,8 +14,10 @@ Dependency baseline: Better Auth **1.7.29**, verified as the latest stable npm r
 - Backup tooling is now committed in `backup.mjs`: AES-256-GCM encryption, timestamped R2 archive and manifest upload, read-back verification, decryption/checksum checks, and guarded restore into an empty isolated D1 database.
 - The production D1 database still has only migrations 0001–0003 applied. Migrations 0004–0008 remain unapplied.
 - The dedicated R2 bucket is currently empty. The Cloudflare export API completed an export, but the temporary signed URL could not be downloaded in this execution environment because outbound DNS/network access to the external R2 host is unavailable.
-- The deployed Worker still does not import Better Auth and has no authentication routes. Adding the package does not enable login.
-- Next gate: verify the final clean `npm ci` + Worker build, then implement a request-scoped Better Auth factory using `env.DB`, test it against a local/isolated D1 binding, generate and review the exact 1.7.29 schema, and exercise session creation/revocation and verification/reset-token failure behavior. Keep live email, remote migrations and deployment disabled until backup/restore and integration gates pass.
+- `auth.mjs` now contains a request-scoped Better Auth factory that receives the current Worker environment, binds directly to `env.DB`, requires a 32-byte secret and explicit HTTPS base/trusted origins, and configures secure HttpOnly/SameSite=Lax cookies plus `CF-Connecting-IP`. Email/password is explicitly disabled.
+- `auth.test.mjs` covers invalid environment configuration, no D1 access during construction and independent auth instances. CI run #272 passed 192 tests, the Worker dry-run build and the secret scan.
+- The factory is deliberately not imported by `worker.js`; there are still no authentication routes or active login flows.
+- Next gate: exercise the exact `env.DB` binding in a local/isolated Worker runtime, generate and review the Better Auth 1.7.29 schema, and test session creation/revocation plus verification/reset-token failure behavior. Keep live email, remote migrations and deployment disabled until backup/restore and integration gates pass.
 
 ## Verified integration direction
 
