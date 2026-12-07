@@ -133,6 +133,7 @@ test('fails closed and relies on D1 batch rollback for uniqueness and guard fail
   const db = mockDb({ batchError: new Error('UNIQUE constraint failed') });
   const result = await acceptSchoolInvitation({
     db, sessionUser, token: 'A'.repeat(43),
+    now: '2026-12-05T12:00:00.000Z',
     hashSecret: async () => 'c'.repeat(64)
   });
   assert.deepEqual(result, {
