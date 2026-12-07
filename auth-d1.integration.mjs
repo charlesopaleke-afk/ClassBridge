@@ -182,7 +182,7 @@ try {
   });
   await assertStatus(expiredResetRequest, 200);
   const expiredResetEmail = await capturedEmail("reset", email);
-  await new Promise((resolve) => setTimeout(resolve, 6_000));
+  await new Promise((resolve) => setTimeout(resolve, 11_000));
 
   const expiredResetResponse = await request("/api/auth/reset-password", {
     method: "POST",
