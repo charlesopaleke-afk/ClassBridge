@@ -18,7 +18,8 @@ Dependency baseline: Better Auth **1.7.29**, verified as the latest stable npm r
 - `auth.test.mjs` covers invalid environment configuration, no D1 access during construction and independent auth instances. CI run #272 passed 192 tests, the Worker dry-run build and the secret scan.
 - The factory is deliberately not imported by `worker.js`; there are still no authentication routes or active login flows.
 - PR #11 merged the local D1 Worker harness. CI run #279 passed the non-deploying Worker build, 193 unit tests, real local D1 account/session lifecycle checks and the repository secret scan.
-- Current gate: finish captured-email verification and password-reset token lifecycle tests in PR #12, then review schema and D1 failure/retry behavior. Keep live email, remote migrations and deployment disabled until backup/restore and integration gates pass.
+- PR #12 merged captured-email lifecycle coverage. CI run #282 passed the non-deploying Worker build, 194 unit tests, local D1 registration/session checks, expired verification-token rejection, one-time password-reset consumption, reset-token replay rejection, expired reset-token rejection and the repository secret scan.
+- Next gate: review the generated Better Auth 1.7.29 schema SQL and fault-inject D1 batch failures/retries across account, session and token operations. Then complete durable backup/restore verification. Keep live email, remote migrations and deployment disabled until those release gates pass.
 
 ## Verified integration direction
 
@@ -106,7 +107,7 @@ npm ci
 npm run test:auth:d1
 ```
 
-The suite asks Better Auth's pinned programmatic migrator to create its schema through the Worker-bound `env.DB`, then exercises email/password registration, session lookup, secure cookie attributes, expiry rejection and logout revocation. The auth factory continues to disable password authentication by default; the integration Worker opts in explicitly. Captured verification and reset callbacks write only to an isolated D1 outbox; no email provider is configured and no email is sent.
+The suite asks Better Auth's pinned programmatic migrator to create its schema through the Worker-bound `env.DB`, then exercises email/password registration, session lookup, secure cookie attributes, expiry rejection and logout revocation. It captures verification and reset callbacks in a local D1-only outbox to test expired verification links, reset-token single use/replay rejection and reset-token expiry. The auth factory continues to disable password authentication by default; the integration Worker opts in explicitly. No email provider is configured and no email is sent.
 
 Important dependency finding: Better Auth's early 1.7 migration introspection used SQLite table-valued PRAGMA functions that the Cloudflare D1 Worker binding rejected. Upstream fixed this in Better Auth 1.7.2 by adding D1-specific portable index introspection (upstream PR #10875). Our pinned 1.7.29 includes the later fix; this is why the migration test must run through a Worker binding, not just a local SQLite CLI query.
 
