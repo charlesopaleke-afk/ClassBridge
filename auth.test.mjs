@@ -96,3 +96,10 @@ test("creates independent auth instances for separate Worker environments", () =
   }));
   assert.notEqual(first, second);
 });
+
+test("keeps password authentication disabled unless explicitly enabled for isolated tests", () => {
+  const disabled = createClassBridgeAuth(env());
+  const enabled = createClassBridgeAuth(env(), { emailAndPasswordEnabled: true });
+  assert.equal(disabled.options.emailAndPassword.enabled, false);
+  assert.equal(enabled.options.emailAndPassword.enabled, true);
+});
