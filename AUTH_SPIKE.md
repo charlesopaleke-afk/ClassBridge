@@ -1,18 +1,17 @@
 # ClassBridge — Better Auth Compatibility Spike
 
-Status: compatibility design reviewed; executable integration remains blocked on adding a package-managed Worker build and lockfile. No authentication code is enabled in the deployed Worker.
+Status: compatibility design reviewed; executable integration remains gated on a reproducible package-managed Worker build and exact-version lockfile. No authentication code is enabled in the deployed Worker.
 
-Initial dependency baseline: Better Auth **1.7.29** (latest stable observed on 2026-12-05). Pin the exact version in the package manifest and lockfile for the spike; do not use the 1.8 beta channel for this first compatibility test. Re-check release notes and security advisories before installing.
+Dependency baseline for this spike: Better Auth **1.7.30** (latest stable observed on 2026-12-07). Pin the exact version and its transitive dependency graph; do not use the 1.8 beta channel. Re-check release notes and security advisories at install time. Version source: https://www.npmjs.com/package/better-auth?activeTab=versions
 
-## Latest execution checkpoint — 2026-12-05
+## Latest execution checkpoint — 2026-12-07
 
-- The latest hosted GitHub Actions run passed 141/141 tests and the repository secret scan.
-- The invitation acceptance suite now exercises a real SQLite-backed D1-compatible adapter for commit, forced rollback and competing requests. A live isolated Cloudflare D1 API batch test also confirms rollback and one-winner concurrency; the exact Worker env.DB.batch/session integration remains a release gate.
-- Backup tooling is now committed in `backup.mjs`: AES-256-GCM encryption, timestamped R2 archive and manifest upload, read-back verification, decryption/checksum checks, and guarded restore into an empty isolated D1 database.
-- The production D1 database still has only migrations 0001–0003 applied. Migrations 0004–0008 remain unapplied.
-- The dedicated R2 bucket is currently empty. The Cloudflare export API completed an export, but the temporary signed URL could not be downloaded in this execution environment because outbound DNS/network access to the external R2 host is unavailable.
-- Wrangler and Better Auth are still not installed in the repository. The npm registry has previously failed DNS resolution (`EAI_AGAIN`); do not fabricate dependencies or a lockfile.
-- Next gate: install the reviewed Wrangler version in an authorized workstation, create and verify a durable encrypted backup, restore into a separate D1 database, then run the exact Worker-binding/session integration test before applying migrations or deploying auth.
+- Production Worker public root and `/health` routes have been smoke-tested by the owner; `/health` returned `{"service":"ClassBridge API","status":"ok"}`.
+- The latest verified migration-gate run passed repository/security tests (186/186), isolated migrations 0001–0008 (30 tables, zero foreign-key violations), and D1 invitation rollback/concurrency tests.
+- Three encrypted backup archive/manifest pairs are retained in R2; two archives have independent isolated-restore verification. Weekly backup scheduling is configured; a scheduled run still needs to be observed.
+- The deployed Worker remains a minimal public health/root API. Better Auth is not installed or wired, email delivery is not configured, and no authentication routes are active.
+- The repository still has no package lockfile or package-managed Worker build. Do not fabricate a lockfile or add an unverified Better Auth import. The next implementation gate is to produce the exact pinned install/lockfile and a successful Wrangler bundle in CI, then run auth against an isolated D1 database.
+- Production D1 has no auth schema applied. Do not apply any auth schema or deploy active authentication during this compatibility spike.
 
 ## Verified integration direction
 
@@ -53,13 +52,13 @@ If any security-critical operation can leave a valid credential, session or reus
 
 ## Worker integration checks
 
-1. Add a root-level `package.json` and committed lockfile; pin Better Auth 1.7.29 and Wrangler 4.171.0 for the initial reproducible build. Wrangler 4.171.0 is the stable npm `latest` observed on 2026-12-05; confirm package installation and lockfile integrity from the npm registry before committing the dependency. Do not install `latest` in repeatable builds.
+1. Add a root-level package-managed Worker build and committed lockfile; pin Better Auth 1.7.30 and a reviewed Wrangler version. Confirm package installation, integrity and a clean reproducible build in CI before adding runtime imports. Do not install `latest` in repeatable builds.
 
 Wrangler version reference: https://www.npmjs.com/package/wrangler?activeTab=versions
 Cloudflare installation guidance: https://developers.cloudflare.com/workers/wrangler/install-and-update/
 2. Adopt Wrangler as the package-aware build/deploy path. The current Worker has no package manifest or lockfile and is a plain JavaScript entry point; its existing direct-upload deployment path does not prove npm dependencies are bundled. Do not add a Better Auth import to `worker.js` until this packaging path builds successfully.
 3. Preserve the existing root-level `worker.js` and `wrangler.toml` convention. No `src/`, `lib/`, `functions/` or other source subfolders.
-4. Construct the Better Auth instance inside the Worker request handler using that request's `env.DB` binding and `env.BETTER_AUTH_SECRET`; do not keep a D1-bound auth instance at module scope.
+4. The current Worker compatibility date (2026-12-05) is later than Better Auth's documented `nodejs_compat` default-on date (2026-08-04). Confirm Node.js compatibility in the actual bundle/runtime; do not add compatibility flags without checking the deployed config. Construct the Better Auth instance inside the Worker request handler using that request's `env.DB` binding and `env.BETTER_AUTH_SECRET`; do not keep a D1-bound auth instance at module scope.
 5. Configure the fixed public base URL/trusted origin, `CF-Connecting-IP` as the trusted client-IP header, and HTTPS-only secure cookies in production.
 6. Route only `/api/auth/*` to `auth.handler(request)`; retain the current health/root routes. Keep auth disabled unless an explicit environment flag and required secrets are present; fail closed if configuration is incomplete.
 7. Keep email delivery disabled in the spike. Use a test-only capture callback locally; never send real verification/reset email or deploy active auth until a transactional email provider and verified sending domain are configured.
