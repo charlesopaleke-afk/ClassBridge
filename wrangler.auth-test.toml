@@ -1,0 +1,17 @@
+name = "classbridge-auth-integration-local"
+main = "auth-d1-test-worker.mjs"
+compatibility_date = "2026-12-05"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+preview_urls = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "classbridge-auth-integration-local"
+database_id = "00000000-0000-0000-0000-000000000001"
+
+[vars]
+BETTER_AUTH_SECRET = "local-integration-secret-only-32-bytes-minimum"
+BETTER_AUTH_URL = "https://classbridge-auth-integration.local"
+BETTER_AUTH_TRUSTED_ORIGINS = "https://classbridge-auth-integration.local"
+TEST_CONTROL_TOKEN = "local-only-control-token"
