@@ -1,18 +1,22 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const host = "127.0.0.1";
 const port = 8799;
 const baseUrl = `http://${host}:${port}`;
 const origin = "https://classbridge-auth-integration.local";
 const controlToken = "local-only-control-token";
+const persistPath = await mkdtemp(join(tmpdir(), "classbridge-auth-d1-"));
 const child = spawn("wrangler", [
   "dev",
   "--config", "wrangler.auth-test.toml",
   "--local",
   "--ip", host,
   "--port", String(port),
-  "--persist-to", ".wrangler/auth-test"
+  "--persist-to", persistPath
 ], { stdio: "ignore", windowsHide: true });
 
 let started = false;
@@ -140,4 +144,5 @@ try {
       }, 5_000).unref();
     });
   }
+  await rm(persistPath, { recursive: true, force: true });
 }
