@@ -48,3 +48,7 @@ classbridge-db*.sql.enc
 classbridge-db*.manifest.json
 *.backup.sql
 *.backup.sql.enc
+
+# Wrangler build output
+.wrangler/
+.wrangler-build/
