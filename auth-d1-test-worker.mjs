@@ -24,7 +24,7 @@ export default {
       sendResetPassword: captureEmail("reset"),
       sendVerificationOnSignUp: true,
       emailVerificationExpiresIn: 2,
-      resetPasswordTokenExpiresIn: 2
+      resetPasswordTokenExpiresIn: 10
     });
 
     // This Worker is used only by the local integration test. These control
