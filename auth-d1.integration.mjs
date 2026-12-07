@@ -309,6 +309,7 @@ try {
     logout: "revoked session rejected",
     verification: "captured email; expired verification token rejected",
     passwordReset: "captured email; token consumed once; expired reset token rejected",
+    operationFailureRecovery: failureRecovery,
     target: "Wrangler local D1 only; no remote D1 access"
   }, null, 2) + "\n");
 } catch (error) {
