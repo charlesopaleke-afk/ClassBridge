@@ -48,7 +48,15 @@ function parseTrustedOrigins(value, baseOrigin) {
  * used only by the isolated D1 integration Worker until email delivery,
  * abuse controls and production auth routes have been reviewed.
  */
-export function createClassBridgeAuth(env, { emailAndPasswordEnabled = false } = {}) {
+export function createClassBridgeAuth(env, {
+  emailAndPasswordEnabled = false,
+  requireEmailVerification = false,
+  sendVerificationEmail,
+  sendResetPassword,
+  sendVerificationOnSignUp = false,
+  emailVerificationExpiresIn = 60 * 60,
+  resetPasswordTokenExpiresIn = 60 * 60
+} = {}) {
   if (
     !env?.DB ||
     typeof env.DB.prepare !== "function" ||
@@ -75,8 +83,18 @@ export function createClassBridgeAuth(env, { emailAndPasswordEnabled = false } =
     baseURL: baseOrigin,
     trustedOrigins,
     emailAndPassword: {
-      enabled: emailAndPasswordEnabled
+      enabled: emailAndPasswordEnabled,
+      requireEmailVerification,
+      resetPasswordTokenExpiresIn,
+      ...(sendResetPassword ? { sendResetPassword } : {})
     },
+    ...(sendVerificationEmail ? {
+      emailVerification: {
+        sendVerificationEmail,
+        sendOnSignUp: sendVerificationOnSignUp,
+        expiresIn: emailVerificationExpiresIn
+      }
+    } : {}),
     session: {
       expiresIn: 60 * 60 * 24 * 7,
       updateAge: 60 * 60 * 24
