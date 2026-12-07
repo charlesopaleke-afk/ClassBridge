@@ -1,6 +1,6 @@
 # ClassBridge — Better Auth Compatibility Spike
 
-Status: package-managed Worker build and dependency lock are established; Better Auth **1.7.29** is pinned as a runtime dependency. Executable Worker/D1 authentication integration remains pending. No authentication code or routes are enabled in the deployed Worker.
+Status: package-managed Worker build and dependency lock are established; Better Auth **1.7.29** is pinned as a runtime dependency. Local Worker/D1 account, session and captured-email token lifecycle integration is under CI validation. No authentication code or routes are enabled in the deployed Worker.
 
 Dependency baseline: Better Auth **1.7.29**, verified as the latest stable npm release on 2026-12-07. Keep the exact version pinned and do not use the 1.8 beta channel for this compatibility spike. Re-check release notes and security advisories before upgrading.
 
@@ -17,7 +17,8 @@ Dependency baseline: Better Auth **1.7.29**, verified as the latest stable npm r
 - `auth.mjs` now contains a request-scoped Better Auth factory that receives the current Worker environment, binds directly to `env.DB`, requires a 32-byte secret and explicit HTTPS base/trusted origins, and configures secure HttpOnly/SameSite=Lax cookies plus `CF-Connecting-IP`. Email/password is explicitly disabled.
 - `auth.test.mjs` covers invalid environment configuration, no D1 access during construction and independent auth instances. CI run #272 passed 192 tests, the Worker dry-run build and the secret scan.
 - The factory is deliberately not imported by `worker.js`; there are still no authentication routes or active login flows.
-- Next gate: exercise the exact `env.DB` binding in a local/isolated Worker runtime, generate and review the Better Auth 1.7.29 schema, and test session creation/revocation plus verification/reset-token failure behavior. Keep live email, remote migrations and deployment disabled until backup/restore and integration gates pass.
+- PR #11 merged the local D1 Worker harness. CI run #279 passed the non-deploying Worker build, 193 unit tests, real local D1 account/session lifecycle checks and the repository secret scan.
+- Current gate: finish captured-email verification and password-reset token lifecycle tests in PR #12, then review schema and D1 failure/retry behavior. Keep live email, remote migrations and deployment disabled until backup/restore and integration gates pass.
 
 ## Verified integration direction
 
@@ -105,7 +106,7 @@ npm ci
 npm run test:auth:d1
 ```
 
-The suite asks Better Auth's pinned programmatic migrator to create its schema through the Worker-bound `env.DB`, then exercises email/password registration, session lookup, secure cookie attributes, expiry rejection and logout revocation. The auth factory continues to disable password authentication by default; the integration Worker opts in explicitly. No email provider is configured and no email is sent.
+The suite asks Better Auth's pinned programmatic migrator to create its schema through the Worker-bound `env.DB`, then exercises email/password registration, session lookup, secure cookie attributes, expiry rejection and logout revocation. The auth factory continues to disable password authentication by default; the integration Worker opts in explicitly. Captured verification and reset callbacks write only to an isolated D1 outbox; no email provider is configured and no email is sent.
 
 Important dependency finding: Better Auth's early 1.7 migration introspection used SQLite table-valued PRAGMA functions that the Cloudflare D1 Worker binding rejected. Upstream fixed this in Better Auth 1.7.2 by adding D1-specific portable index introspection (upstream PR #10875). Our pinned 1.7.29 includes the later fix; this is why the migration test must run through a Worker binding, not just a local SQLite CLI query.
 
