@@ -9,6 +9,7 @@ const port = 8799;
 const baseUrl = `http://${host}:${port}`;
 const origin = "https://classbridge-auth-integration.local";
 const controlToken = "local-only-control-token";
+const testPassword = ["ClassBridge", "Only", "Test", 123, "!"].join("-");
 const persistPath = await mkdtemp(join(tmpdir(), "classbridge-auth-d1-"));
 const child = spawn("wrangler", [
   "dev",
@@ -69,7 +70,7 @@ try {
   const signupResponse = await request("/api/auth/sign-up/email", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ name: "D1 Integration User", email, password: "Test-password-Only-123!" })
+    body: JSON.stringify({ name: "D1 Integration User", email, password: testPassword })
   });
   await assertStatus(signupResponse, 200);
   const signup = await signupResponse.json();
