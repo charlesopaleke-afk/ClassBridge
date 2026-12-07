@@ -99,6 +99,40 @@ export default {
       return json({ failed, committedCount: Number(result?.count || 0) });
     }
 
+    if (url.pathname === "/__test/fault-trigger") {
+      if (request.method !== "POST" || !authorized(request, env)) return json({ error: "not_found" }, 404);
+      const body = await request.json().catch(() => ({}));
+      const table = body.table;
+      const action = body.action;
+      if (!["account", "session"].includes(table) || !["install", "remove"].includes(action)) {
+        return json({ error: "invalid_fault_request" }, 400);
+      }
+      const trigger = "__test_fail_" + table + "_insert";
+      if (action === "install") {
+        await env.DB.prepare(
+          "CREATE TRIGGER IF NOT EXISTS " + trigger + " BEFORE INSERT ON " + table +
+          " BEGIN SELECT RAISE(ABORT, 'injected " + table + " insert failure'); END"
+        ).run();
+      } else {
+        await env.DB.prepare("DROP TRIGGER IF EXISTS " + trigger).run();
+      }
+      return json({ status: action + "ed", table });
+    }
+
+    if (url.pathname === "/__test/auth-state") {
+      if (request.method !== "GET" || !authorized(request, env)) return json({ error: "not_found" }, 404);
+      const email = url.searchParams.get("email");
+      if (!email || email.length > 254) return json({ error: "invalid_email" }, 400);
+      const user = await env.DB.prepare("SELECT id FROM user WHERE email = ?").bind(email).first();
+      const account = user ? await env.DB.prepare("SELECT COUNT(*) AS count FROM account WHERE userId = ?").bind(user.id).first() : { count: 0 };
+      const session = user ? await env.DB.prepare("SELECT COUNT(*) AS count FROM session WHERE userId = ?").bind(user.id).first() : { count: 0 };
+      return json({
+        userCount: user ? 1 : 0,
+        accountCount: Number(account?.count || 0),
+        sessionCount: Number(session?.count || 0)
+      });
+    }
+
     if (url.pathname === "/__test/expire-session") {
       if (request.method !== "POST" || !authorized(request, env)) return json({ error: "not_found" }, 404);
       const body = await request.json().catch(() => ({}));
