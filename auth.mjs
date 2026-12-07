@@ -44,11 +44,11 @@ function parseTrustedOrigins(value, baseOrigin) {
 /**
  * Construct a Better Auth instance for one Worker request environment.
  *
- * Deliberately not wired into worker.js yet. The compatibility spike keeps
- * authentication routes disabled until the D1 schema, session lifecycle,
- * email delivery and failure-mode tests have passed.
+ * Password authentication is disabled by default. The explicit opt-in is
+ * used only by the isolated D1 integration Worker until email delivery,
+ * abuse controls and production auth routes have been reviewed.
  */
-export function createClassBridgeAuth(env) {
+export function createClassBridgeAuth(env, { emailAndPasswordEnabled = false } = {}) {
   if (
     !env?.DB ||
     typeof env.DB.prepare !== "function" ||
@@ -75,7 +75,7 @@ export function createClassBridgeAuth(env) {
     baseURL: baseOrigin,
     trustedOrigins,
     emailAndPassword: {
-      enabled: false
+      enabled: emailAndPasswordEnabled
     },
     session: {
       expiresIn: 60 * 60 * 24 * 7,
