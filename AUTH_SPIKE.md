@@ -19,7 +19,7 @@ Dependency baseline: Better Auth **1.7.29**, verified as the latest stable npm r
 - The factory is deliberately not imported by `worker.js`; there are still no authentication routes or active login flows.
 - PR #11 merged the local D1 Worker harness. CI run #279 passed the non-deploying Worker build, 193 unit tests, real local D1 account/session lifecycle checks and the repository secret scan.
 - PR #12 merged captured-email lifecycle coverage. CI run #282 passed the non-deploying Worker build, 194 unit tests, local D1 registration/session checks, expired verification-token rejection, one-time password-reset consumption, reset-token replay rejection, expired reset-token rejection and the repository secret scan.
-- Next gate: review the generated Better Auth 1.7.29 schema SQL and fault-inject D1 batch failures/retries across account, session and token operations. Then complete durable backup/restore verification. Keep live email, remote migrations and deployment disabled until those release gates pass.
+- PR #14 adds local schema introspection and schema-contract assertions against the exact Better Auth 1.7.29 migration output. It checks required columns and unique identity/session constraints using D1 PRAGMA metadata; this remains local-only and does not apply a remote migration. CI must pass before this checkpoint is accepted.\n- Remaining gate after schema contracts: fault-inject D1 batch failures/retries across account, session and token operations, then complete durable backup/restore verification. Keep live email, remote migrations and deployment disabled until those release gates pass.
 
 ## Verified integration direction
 
