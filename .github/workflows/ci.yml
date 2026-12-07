@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: classbridge-ci-${{ github.workflow }}-${{ github.ref }}
@@ -39,23 +39,3 @@ jobs:
 
       - name: Run complete test and security suite
         run: npm run test:all
-
-      # Bootstrap the genuine Wrangler dependency lock in GitHub's networked runner.
-      # Commit the resulting artifact, then remove this temporary bootstrap step.
-      - name: Generate pinned Wrangler dependency lockfile
-        run: npm install --package-lock-only --ignore-scripts --save-dev --save-exact wrangler@4.171.0
-
-      - name: Commit generated Wrangler lockfile to this PR branch
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          BRANCH: ${{ github.head_ref }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json package-lock.json
-          if git diff --cached --quiet; then
-            echo "No dependency changes to commit."
-            exit 0
-          fi
-          git commit -m "build: lock Wrangler dependencies"
-          git push origin "HEAD:${BRANCH}"
