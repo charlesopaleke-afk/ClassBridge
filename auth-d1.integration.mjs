@@ -33,6 +33,12 @@ async function waitForWorker() {
   throw new Error("Timed out waiting for the local auth integration Worker.");
 }
 
+async function assertStatus(response, expected) {
+  if (response.status !== expected) {
+    throw new Error(`Expected HTTP ${expected}, received ${response.status}: ${await response.text()}`);
+  }
+}
+
 async function request(path, options = {}) {
   return fetch(`${baseUrl}${path}`, {
     ...options,
@@ -51,7 +57,7 @@ try {
     method: "POST",
     headers: { "x-classbridge-test-control": controlToken }
   });
-  assert.equal(migrationResponse.status, 200, await migrationResponse.text());
+  await assertStatus(migrationResponse, 200);
   const migration = await migrationResponse.json();
   assert.equal(migration.status, "migrated");
   assert.ok(migration.createdTables.includes("user"));
@@ -65,7 +71,7 @@ try {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ name: "D1 Integration User", email, password: "Test-password-Only-123!" })
   });
-  assert.equal(signupResponse.status, 200, await signupResponse.text());
+  await assertStatus(signupResponse, 200);
   const signup = await signupResponse.json();
   assert.equal(signup.user.email, email);
 
@@ -92,7 +98,7 @@ try {
     },
     body: JSON.stringify({ sessionId: sessionPayload.session.id })
   });
-  assert.equal(expireResponse.status, 200, await expireResponse.text());
+  await assertStatus(expireResponse, 200);
 
   const expiredSessionResponse = await request("/api/auth/get-session", {
     headers: { cookie: cookieHeader }
@@ -105,13 +111,13 @@ try {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ email, password: "Test-password-Only-123!" })
   });
-  assert.equal(logoutSignup.status, 200, await logoutSignup.text());
+  await assertStatus(logoutSignup, 200);
   const logoutCookies = logoutSignup.headers.getSetCookie().map((value) => value.split(";")[0]).join("; ");
   const logoutResponse = await request("/api/auth/sign-out", {
     method: "POST",
     headers: { cookie: logoutCookies }
   });
-  assert.equal(logoutResponse.status, 200, await logoutResponse.text());
+  await assertStatus(logoutResponse, 200);
 
   const afterLogout = await request("/api/auth/get-session", {
     headers: { cookie: logoutCookies }
