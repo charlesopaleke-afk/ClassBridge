@@ -1,0 +1,115 @@
+name: ClassBridge isolated migration release gate
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: classbridge-isolated-migration-gate
+  cancel-in-progress: false
+
+jobs:
+  local-suite:
+    name: Complete repository and security suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run complete tests and security checks
+        run: npm run test:all
+
+  isolated-migrations:
+    name: Apply pending migrations to restored isolated D1
+    needs: local-suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLASSBRIDGE_CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: 75ace7fc5e909a13b22abc2fa3fbe69d
+      RESTORE_DB_NAME: classbridge-restore-test
+      RESTORE_DB_ID: e2b17226-52a6-411e-8ccd-cd0181238e88
+      INTEGRATION_DB_NAME: classbridge-integration-20261205
+      INTEGRATION_DB_ID: 23ba4b29-69df-4ab1-94f4-15e6c428e61b
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate isolated database identities
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          [[ "$RESTORE_DB_NAME" == "classbridge-restore-test" ]]
+          [[ "$RESTORE_DB_ID" != "78ae0166-0939-442b-ae17-987d12c8a5fc" ]]
+          [[ "$INTEGRATION_DB_NAME" == classbridge-integration-* ]]
+          [[ "$INTEGRATION_DB_ID" != "78ae0166-0939-442b-ae17-987d12c8a5fc" ]]
+          for pair in "RESTORE_DB_NAME:$RESTORE_DB_NAME:$RESTORE_DB_ID" "INTEGRATION_DB_NAME:$INTEGRATION_DB_NAME:$INTEGRATION_DB_ID"; do
+            name="${pair#*:}"; name="${name%%:*}"; id="${pair##*:}"
+            actual="$(curl --fail --silent --show-error \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$id" \
+              | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);if(!j.success)process.exit(2);process.stdout.write(j.result.name)})")"
+            [[ "$actual" == "$name" ]]
+          done
+      - name: Confirm restore target has only baseline migrations
+        env:
+          TARGET_ID: ${{ env.RESTORE_DB_ID }}
+        run: |
+          node --input-type=module <<'NODE'
+          const url = `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/d1/database/${process.env.TARGET_ID}/query`;
+          const response = await fetch(url, {method:"POST",headers:{authorization:`Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,"content-type":"application/json"},body:JSON.stringify({sql:"SELECT version FROM schema_migrations ORDER BY version"})});
+          const payload = await response.json();
+          if (!response.ok || payload.success !== true) throw new Error("Could not inspect isolated restore schema");
+          const versions = payload.result?.[0]?.results?.map(row=>row.version) ?? [];
+          const baseline = ["0001_initial","0002_assessments_and_results","0003_result_integrity_guards"];
+          if (JSON.stringify(versions)!==JSON.stringify(baseline)) throw new Error("Restore target is not at expected baseline; refusing to apply migrations");
+          console.log("Baseline schema confirmed; pending migrations may be applied to isolated restore target.");
+          NODE
+      - name: Apply migrations 0004–0008 only to the isolated restore database
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > /tmp/classbridge-isolated.toml <<EOF
+          name = "classbridge-isolated-migration-gate"
+          compatibility_date = "2026-12-05"
+          [[d1_databases]]
+          binding = "DB"
+          database_name = "$RESTORE_DB_NAME"
+          database_id = "$RESTORE_DB_ID"
+          EOF
+          for migration in \
+            0004_publication_version_guard.sql \
+            0005_score_edit_stage_guard.sql \
+            0006_auth_identity_links.sql \
+            0007_school_invitations.sql \
+            0008_invitation_acceptance_guard.sql; do
+            echo "Applying $migration to $RESTORE_DB_NAME"
+            npm exec --yes --package=wrangler@4.171.0 -- wrangler d1 execute "$RESTORE_DB_NAME" --remote --file="$migration" --config=/tmp/classbridge-isolated.toml
+          done
+      - name: Verify migrated schema and SQLite integrity
+        env:
+          TARGET_ID: ${{ env.RESTORE_DB_ID }}
+        run: |
+          node --input-type=module <<'NODE'
+          const url = `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/d1/database/${process.env.TARGET_ID}/query`;
+          const response = await fetch(url, {method:"POST",headers:{authorization:`Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,"content-type":"application/json"},body:JSON.stringify({sql:"SELECT version FROM schema_migrations ORDER BY version"})});
+          const payload = await response.json();
+          if (!response.ok || payload.success !== true) throw new Error("Could not inspect isolated migration versions");
+          const versions = payload.result?.[0]?.results?.map(row=>row.version) ?? [];
+          const expected = ["0001_initial","0002_assessments_and_results","0003_result_integrity_guards","0004_publication_version_guard","0005_score_edit_stage_guard","0006_auth_identity_links","0007_school_invitations","0008_invitation_acceptance_guard"];
+          if (JSON.stringify(versions)!==JSON.stringify(expected)) throw new Error("Unexpected migration chain: " + versions.join(","));
+          console.log(JSON.stringify({status:"migration-chain-verified",migrationCount:versions.length}));
+          NODE
+          npm exec --yes --package=wrangler@4.171.0 -- wrangler d1 execute "$RESTORE_DB_NAME" --remote --command "PRAGMA integrity_check" --config=/tmp/classbridge-isolated.toml
+          npm exec --yes --package=wrangler@4.171.0 -- wrangler d1 execute "$RESTORE_DB_NAME" --remote --command "PRAGMA foreign_key_check" --config=/tmp/classbridge-isolated.toml
+      - name: Run live D1 invitation rollback and concurrency integration tests
+        env:
+          CLASSBRIDGE_D1_TEST_DATABASE_ID: ${{ env.INTEGRATION_DB_ID }}
+        run: node d1-integration.mjs
