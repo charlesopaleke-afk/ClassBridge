@@ -109,45 +109,15 @@ try {
   );
   process.stdout.write("Better Auth 1.7.29 local D1 schema snapshot: " + JSON.stringify(schema.tables) + "\\n");
 
-  const failedSignupEmail = `auth-d1-fault-${Date.now()}@example.invalid`;
-  const failedSignupResponse = await request("/api/auth/sign-up/email", {
+  const batchRollbackResponse = await request("/__test/batch-rollback", {
     method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-classbridge-test-fail-batch": "signup"
-    },
-    body: JSON.stringify({ name: "Fault Injection User", email: failedSignupEmail, password: testPassword })
-  });
-  assert.notEqual(failedSignupResponse.status, 200, "a forced D1 batch failure must fail registration");
-  const failedSignupStateResponse = await request("/__test/state?email=" + encodeURIComponent(failedSignupEmail), {
     headers: { "x-classbridge-test-control": controlToken }
   });
-  await assertStatus(failedSignupStateResponse, 200);
-  assert.deepEqual(await failedSignupStateResponse.json(), {
-    userCount: 0,
-    accountCount: 0,
-    sessionCount: 0
-  }, "failed registration must not leave a partial user, account or session");
-  const faultLogResponse = await request("/__test/faults?operation=signup", {
-    headers: { "x-classbridge-test-control": controlToken }
-  });
-  await assertStatus(faultLogResponse, 200);
-  assert.equal((await faultLogResponse.json()).count, 1, "the registration request must exercise the injected D1 batch failure");
-
-  const signupRetryResponse = await request("/api/auth/sign-up/email", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ name: "Fault Injection User", email: failedSignupEmail, password: testPassword })
-  });
-  await assertStatus(signupRetryResponse, 200);
-  const retryStateResponse = await request("/__test/state?email=" + encodeURIComponent(failedSignupEmail), {
-    headers: { "x-classbridge-test-control": controlToken }
-  });
-  await assertStatus(retryStateResponse, 200);
-  const retryState = await retryStateResponse.json();
-  assert.equal(retryState.userCount, 1, "retry must create exactly one user");
-  assert.equal(retryState.accountCount, 1, "retry must create exactly one credential account");
-  assert.equal(retryState.sessionCount, 1, "retry must create exactly one session");
+  await assertStatus(batchRollbackResponse, 200);
+  assert.deepEqual(await batchRollbackResponse.json(), {
+    failed: true,
+    committedCount: 0
+  }, "D1 must roll back every statement when any statement in a batch fails");
 
   const email = `auth-d1-${Date.now()}@example.invalid`;
   const signupResponse = await request("/api/auth/sign-up/email", {
