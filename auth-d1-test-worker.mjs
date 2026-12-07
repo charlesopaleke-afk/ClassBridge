@@ -35,6 +35,8 @@ function databaseForRequest(env, request) {
         };
       }
       const value = Reflect.get(target, property, target);
+      // Preserve constructor identity so Better Auth still detects the native D1 binding.
+      if (property === "constructor") return value;
       return typeof value === "function" ? value.bind(target) : value;
     }
   });
