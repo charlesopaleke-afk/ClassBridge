@@ -92,3 +92,21 @@ Cloudflare installation guidance: https://developers.cloudflare.com/workers/wran
 Do not deploy active authentication or apply auth schema to the shared production D1 database until the spike has a reproducible build, passing tests, reviewed schema migration, configured Worker secrets, a selected transactional email provider and a verified sending domain.
 
 No live email is sent during this spike. Google/Microsoft login, public school registration and custom seed-phrase authentication remain deferred.
+
+
+## Local Worker/D1 integration harness
+
+The isolated auth integration suite runs a separate Worker entry point (`auth-d1-test-worker.mjs`) with `wrangler.auth-test.toml`. It uses Wrangler's **local** D1 emulator and a fake database ID; it has no production database binding, route, or deploy target. The only migration control endpoint exists in this test Worker and requires a local-only control token.
+
+Run with:
+
+```sh
+npm ci
+npm run test:auth:d1
+```
+
+The suite asks Better Auth's pinned programmatic migrator to create its schema through the Worker-bound `env.DB`, then exercises email/password registration, session lookup, secure cookie attributes, expiry rejection and logout revocation. The auth factory continues to disable password authentication by default; the integration Worker opts in explicitly. No email provider is configured and no email is sent.
+
+Important dependency finding: Better Auth's early 1.7 migration introspection used SQLite table-valued PRAGMA functions that the Cloudflare D1 Worker binding rejected. Upstream fixed this in Better Auth 1.7.2 by adding D1-specific portable index introspection (upstream PR #10875). Our pinned 1.7.29 includes the later fix; this is why the migration test must run through a Worker binding, not just a local SQLite CLI query.
+
+This harness is a local compatibility gate only. It does not prove remote Cloudflare D1 behavior, and it does not authorize applying auth schema to the shared production database. Password-reset and email-verification token lifecycle tests remain blocked on a test-only email capture callback and are not enabled by this change.
