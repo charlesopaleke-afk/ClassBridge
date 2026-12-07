@@ -34,7 +34,7 @@ export default {
       try {
         const { toBeCreated, toBeAdded, runMigrations } = await getMigrations(auth.options);
         await runMigrations();
-        await env.DB.prepare(`CREATE TABLE IF NOT EXISTS __test_email_outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, email TEXT NOT NULL, url TEXT NOT NULL, token TEXT NOT NULL, createdAt TEXT NOT NULL)`).run();
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS __test_email_outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, email TEXT NOT NULL, url TEXT NOT NULL, token TEXT NOT NULL, createdAt TEXT NOT NULL)").run();
         return json({
           status: "migrated",
           createdTables: toBeCreated.map((item) => item.table),
@@ -42,6 +42,43 @@ export default {
         });
       } catch (error) {
         return json({ error: "migration_failed", message: error instanceof Error ? error.message : "unknown" }, 500);
+      }
+    }
+
+    if (url.pathname === "/__test/schema") {
+      if (request.method !== "GET" || !authorized(request, env)) return json({ error: "not_found" }, 404);
+      try {
+        const tableNames = ["user", "session", "account", "verification"];
+        const tables = {};
+        for (const table of tableNames) {
+          const columns = await env.DB.prepare('PRAGMA table_info("' + table + '")').all();
+          const indexes = await env.DB.prepare('PRAGMA index_list("' + table + '")').all();
+          const indexDetails = [];
+          for (const index of indexes.results || []) {
+            const details = await env.DB.prepare('PRAGMA index_info("' + index.name + '")').all();
+            indexDetails.push({
+              name: index.name,
+              unique: Boolean(index.unique),
+              columns: (details.results || []).map((column) => column.name)
+            });
+          }
+          const definition = await env.DB.prepare(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?"
+          ).bind(table).first();
+          tables[table] = {
+            columns: (columns.results || []).map((column) => ({
+              name: column.name,
+              type: column.type,
+              notnull: Boolean(column.notnull),
+              pk: Number(column.pk)
+            })),
+            indexes: indexDetails,
+            sql: definition?.sql || null
+          };
+        }
+        return json({ tables });
+      } catch (error) {
+        return json({ error: "schema_inspection_failed", message: error instanceof Error ? error.message : "unknown" }, 500);
       }
     }
 
