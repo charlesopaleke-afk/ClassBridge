@@ -13,7 +13,7 @@
     "backup:restore": "node backup.mjs restore",
     "test:d1:integration": "node d1-integration.mjs",
     "check:scripts": "node --check backup.mjs && node --check d1-integration.mjs",
-    "worker:build": "npm exec --yes --package=wrangler@4.171.0 -- wrangler deploy --dry-run --outdir .wrangler-build"
+    "worker:build": "wrangler deploy --dry-run --outdir .wrangler-build"
   },
   "devDependencies": {
     "wrangler": "4.171.0"
