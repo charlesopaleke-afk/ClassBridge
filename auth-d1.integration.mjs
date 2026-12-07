@@ -119,6 +119,61 @@ try {
     committedCount: 0
   }, "D1 must roll back every statement when any statement in a batch fails");
 
+  // Inject failures inside actual Better Auth writes using SQLite triggers on
+  // the isolated local D1 database. This characterizes operation-level recovery;
+  // the separate batch probe above does not establish Better Auth atomicity.
+  async function setInsertFault(table, action) {
+    const response = await request("/__test/fault-trigger", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-classbridge-test-control": controlToken
+      },
+      body: JSON.stringify({ table, action })
+    });
+    await assertStatus(response, 200);
+  }
+
+  async function authState(emailAddress) {
+    const response = await request("/__test/auth-state?email=" + encodeURIComponent(emailAddress), {
+      headers: { "x-classbridge-test-control": controlToken }
+    });
+    await assertStatus(response, 200);
+    return response.json();
+  }
+
+  const failureRecovery = {};
+  for (const table of ["account", "session"]) {
+    const failedEmail = `fault-${table}-${Date.now()}@example.invalid`;
+    await setInsertFault(table, "install");
+    const failedSignup = await request("/api/auth/sign-up/email", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Fault Recovery User", email: failedEmail, password: testPassword })
+    });
+    assert.notEqual(failedSignup.status, 200, `injected ${table} insert failure must fail registration`);
+    await setInsertFault(table, "remove");
+
+    const stateAfterFailure = await authState(failedEmail);
+    const retrySignup = await request("/api/auth/sign-up/email", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Fault Recovery User", email: failedEmail, password: testPassword })
+    });
+    const retryState = await authState(failedEmail);
+    failureRecovery[table] = {
+      firstAttemptStatus: failedSignup.status,
+      stateAfterFailure,
+      retryStatus: retrySignup.status,
+      stateAfterRetry: retryState
+    };
+    assert.equal(retrySignup.status, 200,
+      `registration must recover after removing the injected ${table} insert fault; observed ${JSON.stringify(failureRecovery[table])}`);
+    assert.equal(retryState.userCount, 1);
+    assert.equal(retryState.accountCount, 1);
+    assert.equal(retryState.sessionCount, 1);
+  }
+
   const email = `auth-d1-${Date.now()}@example.invalid`;
   const signupResponse = await request("/api/auth/sign-up/email", {
     method: "POST",
