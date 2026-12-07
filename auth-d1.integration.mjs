@@ -110,7 +110,7 @@ try {
   const logoutSignup = await request("/api/auth/sign-in/email", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email, password: "Test-password-Only-123!" })
+    body: JSON.stringify({ email, password: testPassword })
   });
   await assertStatus(logoutSignup, 200);
   const logoutCookies = logoutSignup.headers.getSetCookie().map((value) => value.split(";")[0]).join("; ");
