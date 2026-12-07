@@ -40,6 +40,19 @@ async function assertStatus(response, expected) {
   }
 }
 
+async function capturedEmail(kind, email) {
+  const path = `/__test/emails?kind=${kind}&email=${encodeURIComponent(email)}`;
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const response = await request(path, {
+      headers: { "x-classbridge-test-control": controlToken }
+    });
+    if (response.ok) return response.json();
+    if (response.status !== 404) await assertStatus(response, 200);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error(`Timed out waiting for captured ${kind} email for ${email}`);
+}
+
 async function request(path, options = {}) {
   return fetch(`${baseUrl}${path}`, {
     ...options,
@@ -75,6 +88,10 @@ try {
   await assertStatus(signupResponse, 200);
   const signup = await signupResponse.json();
   assert.equal(signup.user.email, email);
+
+  const verificationEmail = await capturedEmail("verification", email);
+  assert.equal(verificationEmail.email, email);
+  assert.ok(verificationEmail.token.length > 10);
 
   const setCookies = signupResponse.headers.getSetCookie();
   assert.ok(setCookies.length > 0, "registration must issue a session cookie");
@@ -126,6 +143,67 @@ try {
   assert.equal(afterLogout.status, 200);
   assert.equal(await afterLogout.json(), null, "signed-out session must no longer authenticate");
 
+  const resetRequest = await request("/api/auth/request-password-reset", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email, redirectTo: origin + "/reset" })
+  });
+  await assertStatus(resetRequest, 200);
+
+  const resetEmail = await capturedEmail("reset", email);
+  assert.ok(resetEmail.token.length > 10);
+
+  const newPassword = ["ClassBridge", "Reset", "Pass", 456, "!"].join("-");
+  const resetResponse = await request("/api/auth/reset-password", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ newPassword, token: resetEmail.token })
+  });
+  await assertStatus(resetResponse, 200);
+
+  const replayResponse = await request("/api/auth/reset-password", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ newPassword: testPassword, token: resetEmail.token })
+  });
+  assert.notEqual(replayResponse.status, 200, "a consumed reset token must not be reusable");
+
+  const newPasswordSignIn = await request("/api/auth/sign-in/email", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email, password: newPassword })
+  });
+  await assertStatus(newPasswordSignIn, 200);
+
+  const expiredResetRequest = await request("/api/auth/request-password-reset", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email, redirectTo: origin + "/reset" })
+  });
+  await assertStatus(expiredResetRequest, 200);
+  const expiredResetEmail = await capturedEmail("reset", email);
+  await new Promise((resolve) => setTimeout(resolve, 11_000));
+
+  const expiredResetResponse = await request("/api/auth/reset-password", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ newPassword: testPassword, token: expiredResetEmail.token })
+  });
+  assert.notEqual(expiredResetResponse.status, 200, "an expired reset token must be rejected");
+
+  const verificationUrl = new URL(verificationEmail.url);
+  const expiredVerificationResponse = await fetch(
+    `${baseUrl}${verificationUrl.pathname}${verificationUrl.search}`,
+    { redirect: "manual", headers: { origin } }
+  );
+  const verificationRedirect = expiredVerificationResponse.headers.get("location") || "";
+  assert.ok(
+    verificationRedirect.toLowerCase().includes("invalid_token") ||
+    verificationRedirect.toLowerCase().includes("invalid-token") ||
+    verificationRedirect.toLowerCase().includes("token_expired"),
+    `expired verification token should redirect with an invalid-token error, received ${expiredVerificationResponse.status} ${verificationRedirect}`
+  );
+
   process.stdout.write(JSON.stringify({
     status: "passed",
     migration: "Better Auth schema created through the real local Worker env.DB binding",
@@ -134,6 +212,8 @@ try {
     cookieAttributes: "Secure, HttpOnly, SameSite=Lax",
     expiry: "expired session rejected",
     logout: "revoked session rejected",
+    verification: "captured email; expired verification token rejected",
+    passwordReset: "captured email; token consumed once; expired reset token rejected",
     target: "Wrangler local D1 only; no remote D1 access"
   }, null, 2) + "\n");
 } catch (error) {

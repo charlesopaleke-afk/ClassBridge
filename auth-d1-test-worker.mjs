@@ -13,7 +13,19 @@ function authorized(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const auth = createClassBridgeAuth(env, { emailAndPasswordEnabled: true });
+    const captureEmail = (kind) => async ({ user, url, token }) => {
+      await env.DB.prepare(
+        "INSERT INTO __test_email_outbox (kind, email, url, token, createdAt) VALUES (?, ?, ?, ?, ?)"
+      ).bind(kind, user.email, url, token, new Date().toISOString()).run();
+    };
+    const auth = createClassBridgeAuth(env, {
+      emailAndPasswordEnabled: true,
+      sendVerificationEmail: captureEmail("verification"),
+      sendResetPassword: captureEmail("reset"),
+      sendVerificationOnSignUp: true,
+      emailVerificationExpiresIn: 2,
+      resetPasswordTokenExpiresIn: 10
+    });
 
     // This Worker is used only by the local integration test. These control
     // endpoints are not present in worker.js or the production Wrangler config.
@@ -22,6 +34,7 @@ export default {
       try {
         const { toBeCreated, toBeAdded, runMigrations } = await getMigrations(auth.options);
         await runMigrations();
+        await env.DB.prepare(`CREATE TABLE IF NOT EXISTS __test_email_outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, email TEXT NOT NULL, url TEXT NOT NULL, token TEXT NOT NULL, createdAt TEXT NOT NULL)`).run();
         return json({
           status: "migrated",
           createdTables: toBeCreated.map((item) => item.table),
@@ -42,6 +55,19 @@ export default {
         .bind(new Date(0).toISOString(), body.sessionId)
         .run();
       return json({ status: "expired" });
+    }
+
+    if (url.pathname === "/__test/emails") {
+      if (request.method !== "GET" || !authorized(request, env)) return json({ error: "not_found" }, 404);
+      const kind = url.searchParams.get("kind");
+      const email = url.searchParams.get("email");
+      if (!["verification", "reset"].includes(kind) || !email || email.length > 254) {
+        return json({ error: "invalid_query" }, 400);
+      }
+      const captured = await env.DB.prepare(
+        "SELECT kind, email, url, token, createdAt FROM __test_email_outbox WHERE kind = ? AND email = ? ORDER BY id DESC LIMIT 1"
+      ).bind(kind, email).first();
+      return captured ? json(captured) : json({ error: "not_found" }, 404);
     }
 
     if (url.pathname.startsWith("/api/auth/")) return auth.handler(request);
