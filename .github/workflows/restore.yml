@@ -1,0 +1,69 @@
+name: ClassBridge isolated D1 restore verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      manifest_object_key:
+        description: "Exact manifest object key from the private R2 bucket"
+        required: true
+        type: string
+      target_database_name:
+        description: "Name of a newly created, empty isolated D1 database"
+        required: true
+        type: string
+      target_database_id:
+        description: "UUID of that isolated D1 database (never production)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: classbridge-d1-restore-verification
+  cancel-in-progress: false
+
+jobs:
+  restore:
+    name: Restore encrypted archive into isolated D1
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_ACCOUNT_ID: 75ace7fc5e909a13b22abc2fa3fbe69d
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLASSBRIDGE_CLOUDFLARE_API_TOKEN }}
+      CLASSBRIDGE_BACKUP_KEY: ${{ secrets.CLASSBRIDGE_BACKUP_KEY }}
+      CLASSBRIDGE_DATABASE_NAME: classbridge-db
+      CLASSBRIDGE_DATABASE_ID: 78ae0166-0939-442b-ae17-987d12c8a5fc
+      WRANGLER_BIN: wrangler
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Validate restore inputs and secrets
+        shell: bash
+        env:
+          MANIFEST_KEY: ${{ inputs.manifest_object_key }}
+          TARGET_NAME: ${{ inputs.target_database_name }}
+          TARGET_ID: ${{ inputs.target_database_id }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLASSBRIDGE_BACKUP_KEY"
+          [[ "$MANIFEST_KEY" =~ ^classbridge-db/[0-9]{8}T[0-9]{6}Z\.manifest\.json$ ]]
+          [[ "$TARGET_NAME" =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]*$ ]]
+          [[ "$TARGET_NAME" != "classbridge-db" ]]
+          [[ "$TARGET_ID" =~ ^[0-9a-fA-F-]{36}$ ]]
+          [[ "$TARGET_ID" != "78ae0166-0939-442b-ae17-987d12c8a5fc" ]]
+
+      - name: Restore and verify isolated database
+        env:
+          MANIFEST_KEY: ${{ inputs.manifest_object_key }}
+          TARGET_NAME: ${{ inputs.target_database_name }}
+          TARGET_ID: ${{ inputs.target_database_id }}
+        run: |
+          npm exec --yes --package=wrangler@4.171.0 -- node backup.mjs restore "$MANIFEST_KEY" "$TARGET_NAME" "$TARGET_ID"

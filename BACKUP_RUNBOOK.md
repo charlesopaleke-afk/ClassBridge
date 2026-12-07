@@ -53,6 +53,20 @@ One-time setup:
 
 If either secret is absent, the workflow fails before starting an export. Never print, echo or add either secret to repository files. Rotate a compromised token/key and retain the previous key for archives encrypted with it.
 
+
+## Run isolated restore verification from GitHub Actions
+
+A separate manual workflow is available at **Actions → ClassBridge isolated D1 restore verification**. It does not create a database and will not restore into production. First create a new, empty D1 database in Cloudflare (for example, `classbridge-restore-verification`) and record its exact name and UUID. Confirm the GitHub Cloudflare token has D1 read/write permissions for this restore operation and R2 object read permissions.
+
+Run the workflow with:
+- `manifest_object_key`: the exact `classbridge-db/<timestamp>.manifest.json` key from the R2 object listing;
+- `target_database_name`: the isolated database name;
+- `target_database_id`: the isolated database UUID.
+
+The workflow rejects malformed manifest keys, the production database name and production database ID before running. The restore script independently confirms that the target name matches its Cloudflare database ID and that the target is empty. It verifies the encrypted archive, decrypts it in the hosted runner, imports it only into that isolated database, then checks table count, migration versions and foreign-key integrity. A successful run must report `status: restore-verified`.
+
+Do not put the encryption key, API token or any other secret in workflow inputs. The workflow reads the two repository secrets already used by the backup job. Keep the isolated database until the restore result is reviewed; it can be deleted after the evidence is recorded and retention is no longer required.
+
 ## Create a durable backup
 
 1. Confirm the target is exactly `classbridge-db` and its ID matches `wrangler.toml`.
