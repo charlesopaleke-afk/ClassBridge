@@ -63,14 +63,13 @@ Authentication schema changes are a separate pending migration. Follow `AUTH_SPI
 
 ## Deploy Worker
 
-The repository now has a minimal root `package.json` and lockfile for dependency-free security checks and Node test discovery. This is not yet the package-managed Worker build pipeline: Wrangler and Better Auth are not installed, and the deployed Worker remains plain JavaScript. Wrangler `4.171.0` was identified as the stable npm release on 2026-12-05, but installation and lockfile generation are currently blocked by npm registry DNS resolution (`EAI_AGAIN`). The version is a reviewed pin candidate, not an installed dependency. Before introducing Better Auth or any npm package, install the reviewed Wrangler `4.171.0` pin and the exact auth dependency, generate the lockfile through npm, verify a local package-aware Worker build, and confirm the intended deployment workflow. Cloudflare recommends a local project installation so the team uses a consistent Wrangler version (https://developers.cloudflare.com/workers/wrangler/install-and-update/). Do not deploy a package-dependent Worker through the existing direct source-upload path unless its bundling behavior has been verified.
+The repository now has a package-managed Worker build pipeline. `wrangler` is pinned at `4.171.0` as a development dependency and `better-auth` is pinned at `1.7.29` as a runtime dependency; both are recorded in the committed npm lockfile. CI uses `npm ci`, runs `npm run worker:build` (`wrangler deploy --dry-run --outdir .wrangler-build`), then runs the complete test/security suite. `wrangler.toml` explicitly enables `nodejs_compat`. The deployed Worker remains plain JavaScript and does not yet import Better Auth or expose authentication routes. The dry-run build compiles but does not deploy. Cloudflare recommends a local project installation so the team uses a consistent Wrangler version (https://developers.cloudflare.com/workers/wrangler/install-and-update/).
 
-Run the repository's security checks and complete Node test suite before deployment:
+Run the reproducible install, non-deploying Worker build, and complete tests before any deployment:
 
 ```sh
 npm ci
-npm run security:test
-npm run security:scan
+npm run worker:build
 npm run test:all
 ```
 

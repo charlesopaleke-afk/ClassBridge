@@ -1,18 +1,21 @@
 # ClassBridge — Better Auth Compatibility Spike
 
-Status: compatibility design reviewed; executable integration remains blocked on adding a package-managed Worker build and lockfile. No authentication code is enabled in the deployed Worker.
+Status: package-managed Worker build and dependency lock are established; Better Auth **1.7.29** is pinned as a runtime dependency. Executable Worker/D1 authentication integration remains pending. No authentication code or routes are enabled in the deployed Worker.
 
-Initial dependency baseline: Better Auth **1.7.29** (latest stable observed on 2026-12-05). Pin the exact version in the package manifest and lockfile for the spike; do not use the 1.8 beta channel for this first compatibility test. Re-check release notes and security advisories before installing.
+Dependency baseline: Better Auth **1.7.29**, verified as the latest stable npm release on 2026-12-07. Keep the exact version pinned and do not use the 1.8 beta channel for this compatibility spike. Re-check release notes and security advisories before upgrading.
 
-## Latest execution checkpoint — 2026-12-05
+## Latest execution checkpoint — 2026-12-07
 
-- The latest hosted GitHub Actions run passed 141/141 tests and the repository secret scan.
+- PR #8 merged the package-managed Worker build: Wrangler **4.171.0** is pinned, its genuine npm lockfile is committed, and CI uses the local binary for a non-deploying dry-run build.
+- Better Auth **1.7.29** is now pinned in `dependencies`; its genuine npm lockfile was generated in GitHub Actions. The lock contains 155 packages including Wrangler and Better Auth.
+- `wrangler.toml` explicitly enables `nodejs_compat` for the Better Auth Worker runtime.
+- The dependency-bootstrap CI run passed `npm ci`, the Worker dry-run build, all 186 tests and the secret scan. The temporary lockfile-generation workflow is being removed; a final clean-lock CI run is the acceptance gate.
 - The invitation acceptance suite now exercises a real SQLite-backed D1-compatible adapter for commit, forced rollback and competing requests. A live isolated Cloudflare D1 API batch test also confirms rollback and one-winner concurrency; the exact Worker env.DB.batch/session integration remains a release gate.
 - Backup tooling is now committed in `backup.mjs`: AES-256-GCM encryption, timestamped R2 archive and manifest upload, read-back verification, decryption/checksum checks, and guarded restore into an empty isolated D1 database.
 - The production D1 database still has only migrations 0001–0003 applied. Migrations 0004–0008 remain unapplied.
 - The dedicated R2 bucket is currently empty. The Cloudflare export API completed an export, but the temporary signed URL could not be downloaded in this execution environment because outbound DNS/network access to the external R2 host is unavailable.
-- Wrangler and Better Auth are still not installed in the repository. The npm registry has previously failed DNS resolution (`EAI_AGAIN`); do not fabricate dependencies or a lockfile.
-- Next gate: install the reviewed Wrangler version in an authorized workstation, create and verify a durable encrypted backup, restore into a separate D1 database, then run the exact Worker-binding/session integration test before applying migrations or deploying auth.
+- The deployed Worker still does not import Better Auth and has no authentication routes. Adding the package does not enable login.
+- Next gate: verify the final clean `npm ci` + Worker build, then implement a request-scoped Better Auth factory using `env.DB`, test it against a local/isolated D1 binding, generate and review the exact 1.7.29 schema, and exercise session creation/revocation and verification/reset-token failure behavior. Keep live email, remote migrations and deployment disabled until backup/restore and integration gates pass.
 
 ## Verified integration direction
 
