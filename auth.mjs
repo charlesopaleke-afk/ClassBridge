@@ -70,6 +70,23 @@ export function createClassBridgeAuth(env, {
     throw new Error("BETTER_AUTH_SECRET must contain at least 32 bytes.");
   }
 
+  for (const [label, callback] of [
+    ["sendVerificationEmail", sendVerificationEmail],
+    ["sendResetPassword", sendResetPassword]
+  ]) {
+    if (callback !== undefined && typeof callback !== "function") {
+      throw new Error(`${label} must be a function when provided.`);
+    }
+  }
+  for (const [label, seconds] of [
+    ["emailVerificationExpiresIn", emailVerificationExpiresIn],
+    ["resetPasswordTokenExpiresIn", resetPasswordTokenExpiresIn]
+  ]) {
+    if (!Number.isInteger(seconds) || seconds < 1) {
+      throw new Error(`${label} must be a positive integer number of seconds.`);
+    }
+  }
+
   const baseOrigin = requireHttpsOrigin(env.BETTER_AUTH_URL, "BETTER_AUTH_URL");
   const trustedOrigins = parseTrustedOrigins(
     env.BETTER_AUTH_TRUSTED_ORIGINS,
