@@ -1,8 +1,8 @@
 # ClassBridge — D1 Backup and Restore Runbook
 
-Status: encrypted backup tooling and automated verification are committed. A durable archive and isolated restore have NOT yet been completed.
+Status: encrypted backups are verified in R2 and one archive has passed an isolated restore. Automated weekly backups are being enabled. Production migrations remain on hold.
 
-## Current verified Cloudflare state — 2026-12-05
+## Current verified Cloudflare state — 2026-12-07
 
 - Production D1 database: `classbridge-db` (`78ae0166-0939-442b-ae17-987d12c8a5fc`).
 - Cloudflare reports 26 application tables and a database file size of 507,904 bytes.
@@ -10,8 +10,11 @@ Status: encrypted backup tooling and automated verification are committed. A dur
 - All application tables are empty; only the three schema migration rows exist in `schema_migrations`.
 - A live `PRAGMA foreign_key_check` returned no violations.
 - Dedicated R2 bucket `classbridge-backups` exists and is bound to the Worker.
-- The R2 object listing is empty. No durable backup is currently retained.
-- A Cloudflare D1 SQL export completed and returned a temporary signed URL, but the execution environment could not retrieve that external R2 URL because outbound DNS/network access is restricted. The export was not retained and is NOT a recoverable backup.
+- Two encrypted archive/manifest pairs are retained in the private R2 bucket:
+  - `classbridge-db/20261207T080625Z.sql.enc` and `classbridge-db/20261207T080625Z.manifest.json`
+  - `classbridge-db/20261207T090456Z.sql.enc` and `classbridge-db/20261207T090456Z.manifest.json`
+- The second archive (`20261207T090456Z`) was successfully restored into the isolated D1 database `classbridge-restore-test` by GitHub Actions run `47856537932` (`restore-verified`).
+- The isolated migration release gate subsequently applied migrations 0004–0008 to that restore database and passed schema, foreign-key, rollback and concurrency checks in run `47861093490`. Production D1 remains unchanged.
 - Google Drive backup remains deferred.
 
 ## Tooling committed to the repository
@@ -40,7 +43,7 @@ The Cloudflare API token needs only the account-level permissions required for D
 
 ## Run the backup from GitHub Actions
 
-The repository includes a manual workflow at **Actions → ClassBridge encrypted D1 backup**. This avoids requiring Wrangler on a local workstation. It is intentionally manual until the first archive and isolated restore have been verified.
+The repository includes **Actions → ClassBridge encrypted D1 backup**. It can be run manually and is scheduled weekly for Sunday at 03:00 UTC. The schedule was enabled only after an encrypted archive was successfully restored in isolation. Each run creates a new timestamped archive; it does not delete older backups.
 
 One-time setup:
 
@@ -76,7 +79,7 @@ Do not put the encryption key, API token or any other secret in workflow inputs.
 5. The script creates an AES-256-GCM archive and timestamped object key under `classbridge-db/`. The SQL export is held in a temporary directory and removed on completion.
 6. The script uploads the encrypted archive to `classbridge-backups`, reads it back, checks its ciphertext checksum, decrypts it locally and checks the plaintext checksum.
 7. It then uploads and verifies the non-sensitive manifest. A successful command reports `status: verified`, both object keys, checksums, byte count and applied migrations.
-8. Confirm the archive and manifest are present in the R2 bucket. Keep at least three known-good timestamped archives; do not delete an older archive until a newer one has passed a full isolated restore.
+8. Confirm the archive and manifest are present in the R2 bucket. The verified restore history currently proves one of the two retained archives recoverable. Create and independently verify a third archive before any production migration. Retain at least three known-good archives; do not automatically delete older archives.
 
 Never upload plaintext SQL to R2. Never put the encryption key in R2, Git, the manifest, Worker logs or chat. Do not overwrite the last known-good archive.
 
