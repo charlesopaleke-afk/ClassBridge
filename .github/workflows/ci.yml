@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: classbridge-ci-${{ github.workflow }}-${{ github.ref }}
@@ -31,10 +31,6 @@ jobs:
           node-version: 22
           cache: npm
 
-      # Bootstrap the genuine Better Auth lockfile in GitHub's networked runner.
-      - name: Generate lockfile for pinned Better Auth dependency
-        run: npm install --package-lock-only --ignore-scripts
-
       - name: Install locked dependencies
         run: npm ci
 
@@ -43,18 +39,3 @@ jobs:
 
       - name: Run complete test and security suite
         run: npm run test:all
-
-      - name: Commit generated Better Auth lockfile to this PR branch
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          BRANCH: ${{ github.head_ref }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          if git diff --cached --quiet; then
-            echo "No dependency lock changes to commit."
-            exit 0
-          fi
-          git commit -m "auth: lock Better Auth dependency tree"
-          git push origin "HEAD:${BRANCH}"
