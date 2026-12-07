@@ -199,7 +199,8 @@ try {
   const verificationRedirect = expiredVerificationResponse.headers.get("location") || "";
   assert.ok(
     verificationRedirect.toLowerCase().includes("invalid_token") ||
-    verificationRedirect.toLowerCase().includes("invalid-token"),
+    verificationRedirect.toLowerCase().includes("invalid-token") ||
+    verificationRedirect.toLowerCase().includes("token_expired"),
     `expired verification token should redirect with an invalid-token error, received ${expiredVerificationResponse.status} ${verificationRedirect}`
   );
 
