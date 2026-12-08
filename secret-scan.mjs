@@ -4,7 +4,7 @@ import path from "node:path";
 import process from "node:process";
 
 const ROOT = process.cwd();
-const SKIP_DIRS = new Set([".git", "node_modules", ".wrangler", ".cache", "coverage"]);
+const SKIP_DIRS = new Set([".git", "node_modules", ".wrangler", ".wrangler-build", ".cache", "coverage"]);
 const SKIP_EXTENSIONS = new Set([
   ".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".pdf", ".zip",
   ".gz", ".sqlite", ".sqlite3", ".db", ".woff", ".woff2", ".ttf", ".otf",

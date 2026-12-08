@@ -109,3 +109,56 @@ test("unsupported methods and missing routes retain API security headers", async
     assert.equal(response.headers.get("content-security-policy"), "default-src 'none'; frame-ancestors 'none'");
   }
 });
+
+
+test("authentication routes remain disabled by default for reads and writes", async () => {
+  for (const method of ["GET", "POST"]) {
+    const response = await worker.fetch(request("/api/auth/sign-up/email", method));
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), { error: "not_found" });
+    assert.equal(response.headers.get("cache-control"), "no-store");
+  }
+});
+
+test("authentication cannot start until the independent email-delivery switch is enabled", async () => {
+  const env = {
+    CLASSBRIDGE_AUTH_ENABLED: "true",
+    CLASSBRIDGE_EMAIL_DELIVERY_ENABLED: "false"
+  };
+  const response = await worker.fetch(request("/api/auth/sign-up/email", "POST"), env);
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: "authentication_not_configured" });
+});
+
+test("authentication fails closed when Resend runtime configuration is absent", async () => {
+  const env = {
+    ...mockEnv(),
+    CLASSBRIDGE_AUTH_ENABLED: "true",
+    CLASSBRIDGE_EMAIL_DELIVERY_ENABLED: "true"
+  };
+  const response = await worker.fetch(request("/api/auth/sign-up/email", "POST"), env);
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: "authentication_not_configured" });
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+});
+
+test("authentication rejects blank Resend credentials without exposing configuration", async () => {
+  const env = {
+    ...mockEnv(),
+    CLASSBRIDGE_AUTH_ENABLED: "true",
+    CLASSBRIDGE_EMAIL_DELIVERY_ENABLED: "true",
+    RESEND_API_KEY: "   ",
+    RESEND_FROM_EMAIL: " "
+  };
+  const response = await worker.fetch(request("/api/auth/sign-up/email", "POST"), env);
+  assert.equal(response.status, 503);
+  const body = await response.json();
+  assert.deepEqual(body, { error: "authentication_not_configured" });
+  assert.equal(JSON.stringify(body).includes("RESEND"), false);
+});
+
+test("auth route prefix is matched exactly and does not capture adjacent paths", async () => {
+  const response = await worker.fetch(request("/api/authentication"));
+  assert.equal(response.status, 404);
+  assert.deepEqual(await response.json(), { error: "not_found" });
+});
