@@ -48,7 +48,7 @@ Observed result:
 
 These tests used Cloudflare's D1 API batch endpoint against an actual remote D1 database. They verify D1's atomic batch rollback and uniqueness behavior for the SQL sequence used by the acceptance service.
 
-They do not yet exercise the exact `env.DB.batch()` Worker binding through a deployed or `wrangler dev` Worker, Better Auth session verification, HTTP routing, cookies, or browser requests. Keep the invitation route disabled until that Worker-level integration is complete.
+CI run #325 now closes the local Worker-binding gap in an isolated Wrangler Worker. The harness uses a real Better Auth session cookie, resolves the session through `auth.api.getSession`, and calls the acceptance service against the Worker `env.DB.batch()` binding. It verifies that an unverified session is rejected, an injected audit insert failure rolls back all earlier invitation writes, two concurrent acceptance requests yield one winner and one loser, exactly one claim/identity link/membership activation/audit event remains, and token replay is rejected. The test-only fixture directly marks the synthetic user email as verified in local D1; it does not claim to test a successful verification-email click. The Worker test routes are not present in production `worker.js`.
 
 The repeatable script `d1-integration.mjs` now exists. It requires `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `CLASSBRIDGE_D1_TEST_DATABASE_ID`, refuses the production database ID, and accepts only database names beginning `classbridge-integration-`. The current isolated database is retained for repeatable testing and contains synthetic fixtures only.
 
