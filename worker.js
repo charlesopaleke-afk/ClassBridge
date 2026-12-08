@@ -1,4 +1,5 @@
-import { handleClassBridgeAuthRequest } from "./auth.mjs";
+import { createClassBridgeAuth, handleClassBridgeAuthRequest } from "./auth.mjs";
+import { handleSchoolApiRequest } from "./school-api.mjs";
 import { createClassBridgeEmailProvider } from "./email-provider.mjs";
 
 const securityHeaders = {
@@ -76,6 +77,35 @@ export default {
       } catch {
         // Do not expose configuration, D1, or provider details to callers.
         return respond({ error: "authentication_unavailable" }, 503);
+      }
+    }
+
+    if (url.pathname.startsWith("/api/schools/")) {
+      if (env?.CLASSBRIDGE_AUTH_ENABLED !== "true") {
+        return respond({ error: "not_found" }, 404);
+      }
+      if (env?.CLASSBRIDGE_EMAIL_DELIVERY_ENABLED !== "true") {
+        return respond({ error: "authentication_not_configured" }, 503);
+      }
+      if (
+        typeof env?.RESEND_API_KEY !== "string" || env.RESEND_API_KEY.trim() === "" ||
+        typeof env?.RESEND_FROM_EMAIL !== "string" || env.RESEND_FROM_EMAIL.trim() === ""
+      ) {
+        return respond({ error: "authentication_not_configured" }, 503);
+      }
+      try {
+        const email = createClassBridgeEmailProvider(env);
+        const auth = createClassBridgeAuth(env, {
+          emailAndPasswordEnabled: true,
+          requireEmailVerification: true,
+          sendVerificationOnSignUp: true,
+          sendVerificationEmail: email.sendVerificationEmail,
+          sendResetPassword: email.sendResetPassword
+        });
+        const response = await handleSchoolApiRequest({ request, env, auth });
+        return response ? secureAuthResponse(response) : respond({ error: "not_found" }, 404);
+      } catch {
+        return respond({ error: "school_api_unavailable" }, 503);
       }
     }
 
