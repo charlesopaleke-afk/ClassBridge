@@ -54,10 +54,14 @@ async function capturedEmail(kind, email) {
 }
 
 async function request(path, options = {}) {
+  return requestWithOrigin(path, origin, options);
+}
+
+async function requestWithOrigin(path, requestOrigin, options = {}) {
   return fetch(`${baseUrl}${path}`, {
     ...options,
     headers: {
-      origin,
+      origin: requestOrigin,
       ...(options.headers || {})
     }
   });
@@ -141,6 +145,20 @@ try {
     await assertStatus(response, 200);
     return response.json();
   }
+
+  const untrustedOriginEmail = `csrf-blocked-${Date.now()}@example.invalid`;
+  const untrustedSignup = await requestWithOrigin("/api/auth/sign-up/email", "https://attacker.example", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Untrusted Origin", email: untrustedOriginEmail, password: testPassword })
+  });
+  assert.equal(untrustedSignup.status, 403,
+    `cross-origin signup must be rejected before writes; received HTTP ${untrustedSignup.status}`);
+  assert.deepEqual(await authState(untrustedOriginEmail), {
+    userCount: 0,
+    accountCount: 0,
+    sessionCount: 0
+  }, "untrusted-origin signup must not create any identity rows");
 
   const failureRecovery = {};
   for (const table of ["account", "session"]) {
