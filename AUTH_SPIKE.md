@@ -136,3 +136,12 @@ The local D1 integration test now proves the positive email-verification path, n
 - Ordinary verification fixtures use a 120-second lifetime, separating the success case from the deliberately short expiry case and avoiding a race between registration and link-following.
 
 All email messages remain captured in the isolated local D1 outbox. No external email is sent. The local-only test Worker is not imported by production `worker.js`; no production auth route, secret, migration, database or deployment is changed by this test.
+
+
+## Resend provider adapter — domain-independent development
+
+- Added `email-provider.mjs`, a Cloudflare Worker-compatible Resend REST adapter for Better Auth email verification, password reset, and school invitations.
+- Added mocked-fetch tests covering request authentication/payload, HTML escaping, HTTPS-only action links, provider/network failures, and malformed responses. Tests never call Resend or send email.
+- Added `EMAIL_PROVIDER.md` with the intended runtime wiring and later setup requirements.
+- `RESEND_API_KEY` and `RESEND_FROM_EMAIL` are read only when a message is sent. No API key, sender address, domain, Worker secret, or production route is configured by this change.
+- The connected Resend account currently has no sending domains. This does not block adapter implementation or automated tests. Real delivery remains disabled until a sender domain is verified and release gates are approved.
