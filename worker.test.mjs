@@ -169,7 +169,9 @@ test("school APIs remain unreachable while authentication is disabled", async ()
     ["/api/schools/school-a/context", "GET"],
     ["/api/schools/school-a", "GET"],
     ["/api/schools/school-a", "PATCH"],
-    ["/api/schools/school-a/memberships", "GET"]
+    ["/api/schools/school-a/memberships", "GET"],
+    ["/api/schools/school-a/students", "GET"],
+    ["/api/schools/school-a/students", "POST"]
   ]) {
     const response = await worker.fetch(request(path, method), mockEnv());
     assert.equal(response.status, 404);
