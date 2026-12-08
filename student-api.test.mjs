@@ -46,13 +46,14 @@ function setup({ role = "school_admin", member = membership, failBatch = false, 
     }
   };
   const auth = { api: { async getSession() { return { user: { id: "auth-a" }, session: { id: "session-cookie" } }; } } };
-  const env = { DB: db };
+  const env = { DB: db, BETTER_AUTH_TRUSTED_ORIGINS: "https://classbridge.example.com" };
   const request = (path, method = "GET", body, extraHeaders = {}) => new Request(
     "https://classbridge.example.com" + path,
     {
       method,
       headers: {
         cookie: "session=test",
+        origin: "https://classbridge.example.com",
         ...(body === undefined ? {} : { "content-type": "application/json" }),
         ...extraHeaders
       },
@@ -119,6 +120,20 @@ test("rejects forged authority fields, invalid dates and incomplete enrolment", 
       env: ctx.env, auth: ctx.auth
     });
     assert.equal(response.status, 400);
+  }
+  assert.equal(ctx.calls.some((call) => call.batch), false);
+});
+
+test("student mutations reject untrusted and non-HTTPS origins", async () => {
+  const ctx = setup();
+  for (const origin of ["https://attacker.example", "http://classbridge.example.com"]) {
+    const response = await handleStudentApiRequest({
+      request: ctx.request("/api/schools/school-a/students", "POST", {
+        admissionNumber: "BFA/003", firstName: "Bad", lastName: "Origin"
+      }, { origin }),
+      env: ctx.env, auth: ctx.auth
+    });
+    assert.equal(response.status, 403);
   }
   assert.equal(ctx.calls.some((call) => call.batch), false);
 });
