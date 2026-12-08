@@ -1,5 +1,6 @@
 import { resolveAuthenticatedSchoolContext } from "./auth-context.mjs";
 import { requirePermission } from "./authorization.mjs";
+import { createSchoolForVerifiedUser } from "./school-onboarding.mjs";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_PATTERN = /^[+0-9() .-]{7,32}$/;
@@ -46,14 +47,25 @@ async function readJson(request) {
   if (length && (!/^\d+$/.test(length) || Number(length) > MAX_BODY_BYTES)) {
     return { ok: false, status: 413, error: "request_body_too_large" };
   }
-  let raw;
+  let raw = "";
+  const reader = request.body?.getReader();
+  if (!reader) return { ok: false, status: 400, error: "invalid_request_body" };
+  const decoder = new TextDecoder();
+  let total = 0;
   try {
-    raw = await request.text();
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_BODY_BYTES) {
+        await reader.cancel();
+        return { ok: false, status: 413, error: "request_body_too_large" };
+      }
+      raw += decoder.decode(value, { stream: true });
+    }
+    raw += decoder.decode();
   } catch {
     return { ok: false, status: 400, error: "invalid_request_body" };
-  }
-  if (new TextEncoder().encode(raw).byteLength > MAX_BODY_BYTES) {
-    return { ok: false, status: 413, error: "request_body_too_large" };
   }
   try {
     const value = JSON.parse(raw);
@@ -93,6 +105,27 @@ async function resolveAccess({ request, env, auth, schoolId, permission }) {
 
 export async function handleSchoolApiRequest({ request, env, auth }) {
   const url = new URL(request.url);
+
+  if (url.pathname === "/api/schools" && request.method === "POST") {
+    if (!trustedOrigin(request, env)) return json({ error: "untrusted_origin" }, 403);
+    const parsed = await readJson(request);
+    if (!parsed.ok) return json({ error: parsed.error }, parsed.status);
+    let session;
+    try {
+      session = await auth?.api?.getSession({ headers: request.headers });
+    } catch {
+      return json({ error: "unauthorized" }, 401);
+    }
+    if (!session?.user || !session?.session) return json({ error: "unauthorized" }, 401);
+    const result = await createSchoolForVerifiedUser({
+      db: env.DB,
+      sessionUser: session.user,
+      input: parsed.value,
+      requestId: request.headers.get("cf-ray")
+    });
+    return json(result, result.status);
+  }
+
   const route = schoolRoute(url.pathname);
   if (!route) return null;
 
