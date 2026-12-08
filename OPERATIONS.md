@@ -8,7 +8,7 @@
 - Source entry point: `worker.js`
 - Cloudflare configuration: `wrangler.toml`
 
-The health endpoint reports database connectivity and the applied schema version. API responses include no-store caching, MIME-sniffing and framing protections, a restrictive API content security policy, referrer policy and permissions policy. Authentication and automated backups are not implemented yet.
+The health endpoint reports minimal database connectivity status only. API responses include no-store caching, MIME-sniffing and framing protections, a restrictive API content security policy, referrer policy and permissions policy. Authentication routes remain disabled. Encrypted backup creation and isolated restore verification workflows are implemented; production migrations remain at 0001–0003.
 
 ## Secret management — mandatory
 
@@ -17,7 +17,7 @@ The health endpoint reports database connectivity and the applied schema version
 - Configure Worker-only credentials with Cloudflare secrets. Example (run locally from an authorized terminal; do not paste the value into chat or Git):
   ```sh
   npx wrangler secret put BETTER_AUTH_SECRET
-  npx wrangler secret put EMAIL_PROVIDER_API_KEY
+  npx wrangler secret put RESEND_API_KEY
   ```
 - Only add a secret when the corresponding backend integration is implemented and ready. These names are examples; the current Worker does not yet require or consume them.
 - Use separate secrets per environment. Do not reuse production credentials for local development.
@@ -103,7 +103,8 @@ Do not release if any privileged credential appears in the client bundle. Revoke
 
 ## Backup status
 
-The R2 bucket exists and is bound to the Worker. A live read-only listing on 2026-12-05 found no objects in `classbridge-backups`. A D1 export job completed, but the temporary signed download could not be retrieved in this execution environment because external R2 DNS resolution is unavailable. The SQL export was not retained and is not a recoverable backup. `backup.mjs` now implements AES-256-GCM encrypted upload, read-back verification and isolated restore checks; it still needs a configured key, a working local Wrangler/API environment and a successful restore run.
+As of 2026-12-08, three encrypted archive/manifest pairs are retained in the private `classbridge-backups` R2 bucket. The newest archive, `classbridge-db/20261207T161915Z.manifest.json`, passed an independent restore through GitHub Actions run `48053513494` into an empty isolated D1 database. The restored database contained 26 tables, matched migrations 0001–0003, and an independent `PRAGMA foreign_key_check` returned zero violations.
 
-Follow [BACKUP_RUNBOOK.md](BACKUP_RUNBOOK.md) and run `npm run backup:create` to create and verify an archive. Do not apply migrations 0004–0008 until a durable backup has passed an isolated restore test.
-Google Drive integration is deferred.
+The production D1 database remains unchanged at migrations 0001–0003. Migrations 0004–0008 have passed an earlier isolated release-gate run, but are not applied to production. A successful restore is evidence of recoverability; it is not approval to run production migrations or deploy active authentication.
+
+Follow [BACKUP_RUNBOOK.md](BACKUP_RUNBOOK.md) for backup creation, key custody, retention and restore procedures. Google Drive integration remains deferred.
