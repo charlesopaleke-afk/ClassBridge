@@ -170,6 +170,7 @@ export async function handleStudentApiRequest({ request, env, auth }) {
   }
 
   if (method === "POST" && !studentId) {
+    if (!trustedOrigin(request, env)) return json({ error: "untrusted_origin" }, 403);
     const result = await accessFor(request, env, auth, schoolId, "students:manage");
     if (!result.ok) return result.response;
     const parsed = await readJson(request);
@@ -228,6 +229,7 @@ export async function handleStudentApiRequest({ request, env, auth }) {
   }
 
   if (method === "PATCH" && studentId) {
+    if (!trustedOrigin(request, env)) return json({ error: "untrusted_origin" }, 403);
     const result = await accessFor(request, env, auth, schoolId, "students:manage");
     if (!result.ok) return result.response;
     const parsed = await readJson(request);
