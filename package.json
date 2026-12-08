@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "node build.mjs",
     "security:scan": "node secret-scan.mjs",
     "security:test": "node secret-scan.mjs --self-test",
     "test": "node --test",
