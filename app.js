@@ -1,4 +1,14 @@
 import { calculateSubjectResult, calculateTermResult, validateGradeBands } from "./report-card-engine.mjs";
+
+const dashboardDate = document.getElementById("dashboardDate");
+if (dashboardDate) {
+  dashboardDate.textContent = new Intl.DateTimeFormat("en-NG", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric"
+  }).format(new Date()).toUpperCase();
+}
 const pageContent = document.getElementById("pageContent");
 const breadcrumbPage = document.getElementById("breadcrumbPage");
 const sidebar = document.getElementById("sidebar");
