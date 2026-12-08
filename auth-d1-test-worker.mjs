@@ -4,6 +4,7 @@ import { resolveAuthenticatedSchoolContext } from "./auth-context.mjs";
 import { acceptSchoolInvitation } from "./invitation-acceptance.mjs";
 import { hashInvitationSecret } from "./invitation-security.mjs";
 import { createSchoolForVerifiedUser } from "./school-onboarding.mjs";
+import { handleSchoolApiRequest } from "./school-api.mjs";
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -49,6 +50,14 @@ export default {
       } catch (error) {
         return json({ error: "migration_failed", message: error instanceof Error ? error.message : "unknown" }, 500);
       }
+    }
+
+    if (url.pathname.startsWith("/__test/school-api")) {
+      if (!authorized(request, env)) return json({ error: "not_found" }, 404);
+      const apiPath = url.pathname.replace(/^\\/__test\\/school-api/, "/api/schools");
+      const apiRequest = new Request(new URL(apiPath + url.search, request.url), request);
+      const response = await handleSchoolApiRequest({ request: apiRequest, env, auth });
+      return response || json({ error: "not_found" }, 404);
     }
 
     if (url.pathname === "/__test/create-school") {
