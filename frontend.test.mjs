@@ -23,6 +23,8 @@ test("portal shell references local stylesheet and application script", () => {
   assert.match(html, /href="\/app\.css"/);
   assert.match(html, /src="\/app\.js"/);
   assert.match(css, /@media\(max-width:700px\)/);
+  assert.doesNotMatch(css, /classbridge-auth-checking \.app-shell\s*\{\s*visibility:\s*hidden/);
+  assert.match(js, /document\.querySelectorAll\("\[data-page\]"\)\.forEach/);
 });
 
 test("all planned MVP areas have a navigation entry and safe preview state", () => {
