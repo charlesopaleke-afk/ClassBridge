@@ -50,7 +50,7 @@ export default {
     if (url.pathname === "/__test/schema") {
       if (request.method !== "GET" || !authorized(request, env)) return json({ error: "not_found" }, 404);
       try {
-        const tableNames = ["user", "session", "account", "verification"];
+        const tableNames = ["user", "session", "account", "verification", "rateLimit"];
         const tables = {};
         for (const table of tableNames) {
           const columns = await env.DB.prepare('PRAGMA table_info("' + table + '")').all();
