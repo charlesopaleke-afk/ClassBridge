@@ -1,6 +1,6 @@
 # ClassBridge — Authenticated School Context
 
-Status: request-context adapter implemented; real Better Auth session + D1 identity/membership integration is under local CI validation. Not connected to the deployed Worker.
+Status: real Better Auth session + D1 identity/membership integration passes in the isolated local CI harness. The helper is not connected to the deployed Worker.
 
 ## Identity model
 
@@ -24,6 +24,10 @@ Migration `0006_auth_identity_links.sql` introduces a one-to-one mapping from Be
 - A selected school ID is only a lookup constraint; an active D1 membership is mandatory.
 - Authentication errors return 401; authorization-store failures return 503.
 - The helper is not a substitute for permission checks or resource-level teacher/parent/student scope checks.
+
+## Local integration evidence
+
+CI run #320 applies application migrations 0001–0008 through Wrangler's local D1 migration runner, then creates the Better Auth 1.7.29 schema in the same temporary local database. It exercises the real Better Auth session API and the D1 identity-link/membership join. Assertions cover an active teacher membership, a school outside the user's membership set, a suspended school, an invited membership, and a request with no session. No production D1 migration is performed.
 
 ## Not yet enabled
 
