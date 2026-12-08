@@ -248,6 +248,22 @@ try {
   assert.equal(verificationEmail.email, email);
   assert.ok(verificationEmail.token.length > 10);
 
+  // Follow the actual captured Better Auth verification link before the
+  // token expires, then confirm the authenticated session reflects the update.
+  const successfulVerificationUrl = new URL(verificationEmail.url);
+  const successfulVerificationResponse = await fetch(
+    `${baseUrl}${successfulVerificationUrl.pathname}${successfulVerificationUrl.search}`,
+    { redirect: "manual", headers: { origin } }
+  );
+  assert.ok(
+    [302, 303].includes(successfulVerificationResponse.status),
+    `valid verification link should redirect after verification, received HTTP ${successfulVerificationResponse.status}`
+  );
+  assert.ok(
+    (successfulVerificationResponse.headers.get("location") || "").startsWith(origin),
+    "successful verification should redirect to the configured callback origin"
+  );
+
   const setCookies = signupResponse.headers.getSetCookie();
   assert.ok(setCookies.length > 0, "registration must issue a session cookie");
   assert.ok(setCookies.some((value) => /; secure/i.test(value)), "session cookie must be Secure");
@@ -261,6 +277,8 @@ try {
   assert.equal(sessionResponse.status, 200);
   const sessionPayload = await sessionResponse.json();
   assert.equal(sessionPayload.user.email, email);
+  assert.equal(sessionPayload.user.emailVerified, true,
+    "following the real verification URL must update the Better Auth user");
   assert.ok(sessionPayload.session.id);
 
   const contextProfileId = "profile-context-" + Date.now();
@@ -549,9 +567,24 @@ try {
   });
   assert.notEqual(expiredResetResponse.status, 200, "an expired reset token must be rejected");
 
-  const verificationUrl = new URL(verificationEmail.url);
+  // Expiry is isolated to this fixture: its signup request receives a
+  // one-second verification TTL while normal verification links use 120s.
+  const expiredVerificationEmailAddress = `expired-verification-${Date.now()}@example.invalid`;
+  const expiredVerificationSignup = await request("/api/auth/sign-up/email", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      name: "Expired Verification Fixture",
+      email: expiredVerificationEmailAddress,
+      password: testPassword
+    })
+  });
+  await assertStatus(expiredVerificationSignup, 200);
+  const expiredVerificationEmail = await capturedEmail("verification", expiredVerificationEmailAddress);
+  await new Promise((resolve) => setTimeout(resolve, 1_200));
+  const expiredVerificationUrl = new URL(expiredVerificationEmail.url);
   const expiredVerificationResponse = await fetch(
-    `${baseUrl}${verificationUrl.pathname}${verificationUrl.search}`,
+    `${baseUrl}${expiredVerificationUrl.pathname}${expiredVerificationUrl.search}`,
     { redirect: "manual", headers: { origin } }
   );
   const verificationRedirect = expiredVerificationResponse.headers.get("location") || "";
@@ -592,7 +625,7 @@ try {
     cookieAttributes: "Secure, HttpOnly, SameSite=Lax",
     expiry: "expired session rejected",
     logout: "revoked session rejected",
-    verification: "captured email; expired verification token rejected",
+    verification: "captured link followed successfully; verified session confirmed; expired token rejected",
     passwordReset: "captured email; token consumed once; expired reset token rejected",
     operationFailureRecovery: failureRecovery,
     invitationAcceptance: invitationAcceptanceEvidence,
