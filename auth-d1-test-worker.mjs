@@ -69,6 +69,16 @@ export default {
       return response || json({ error: "not_found" }, 404);
     }
 
+    if (url.pathname === "/__test/student-api-audit") {
+      if (request.method !== "GET" || !authorized(request, env)) return json({ error: "not_found" }, 404);
+      const schoolId = url.searchParams.get("schoolId");
+      if (!schoolId || schoolId.length > 128) return json({ error: "invalid_school_id" }, 400);
+      const rows = await env.DB.prepare(
+        "SELECT action, metadata_json FROM audit_logs WHERE school_id = ? AND entity_type = 'student' ORDER BY created_at DESC LIMIT 20"
+      ).bind(schoolId).all();
+      return json({ count: rows.results.length, events: rows.results });
+    }
+
     if (url.pathname === "/__test/school-api-audit") {
       if (request.method !== "GET" || !authorized(request, env)) return json({ error: "not_found" }, 404);
       const schoolId = url.searchParams.get("schoolId");
