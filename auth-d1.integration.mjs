@@ -82,6 +82,7 @@ try {
   assert.ok(migration.createdTables.includes("session"));
   assert.ok(migration.createdTables.includes("account"));
   assert.ok(migration.createdTables.includes("verification"));
+  assert.ok(migration.createdTables.includes("rateLimit"));
 
   const schemaResponse = await request("/__test/schema", {
     headers: { "x-classbridge-test-control": controlToken }
@@ -92,7 +93,8 @@ try {
     user: ["id", "name", "email", "emailVerified", "createdAt", "updatedAt"],
     session: ["id", "expiresAt", "token", "createdAt", "updatedAt", "userId"],
     account: ["id", "accountId", "providerId", "userId", "password", "createdAt", "updatedAt"],
-    verification: ["id", "identifier", "value", "expiresAt", "createdAt", "updatedAt"]
+    verification: ["id", "identifier", "value", "expiresAt", "createdAt", "updatedAt"],
+    rateLimit: ["id", "key", "count", "lastRequest"]
   };
   for (const [table, expectedColumns] of Object.entries(requiredColumns)) {
     const actual = schema.tables[table]?.columns.map((column) => column.name) || [];
@@ -106,6 +108,7 @@ try {
   );
   assert.ok(hasUniqueIndex("user", ["email"]), "user.email must have a unique index");
   assert.ok(hasUniqueIndex("session", ["token"]), "session.token must have a unique index");
+  assert.ok(hasUniqueIndex("rateLimit", ["key"]), "rateLimit.key must have a unique index");
   assert.ok(
     schema.tables.account.columns.some((column) => column.name === "providerId") &&
     schema.tables.account.columns.some((column) => column.name === "accountId"),
@@ -336,6 +339,28 @@ try {
     verificationRedirect.toLowerCase().includes("token_expired"),
     `expired verification token should redirect with an invalid-token error, received ${expiredVerificationResponse.status} ${verificationRedirect}`
   );
+
+  // Database-backed rate limiting must persist across request-scoped auth instances.
+  const rateLimitIp = "198.51.100.77";
+  const rateLimitStatuses = [];
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const response = await request("/api/auth/sign-in/email", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "cf-connecting-ip": rateLimitIp
+      },
+      body: JSON.stringify({
+        email: `rate-limit-${attempt}@example.invalid`,
+        password: testPassword
+      })
+    });
+    rateLimitStatuses.push(response.status);
+  }
+  assert.equal(rateLimitStatuses.slice(0, 5).some((status) => status === 429), false,
+    `first five sign-in attempts should be within the configured limit: ${rateLimitStatuses.join(", ")}`);
+  assert.equal(rateLimitStatuses[5], 429,
+    `sixth sign-in attempt should be rate limited: ${rateLimitStatuses.join(", ")}`);
 
   process.stdout.write(JSON.stringify({
     status: "passed",
