@@ -60,3 +60,12 @@ npm run test:d1:integration
 ```
 
 The test script creates synthetic fixtures in the integration database and does not delete them. It can be rerun safely because each run uses a fresh random fixture prefix.
+
+
+## Better Auth email verification link — 2026-12-08
+
+The isolated Wrangler Worker/D1 integration now follows a captured Better Auth verification URL end to end. A normal synthetic signup receives a 120-second verification token, the test follows the URL through the real local Worker route, observes the callback redirect, and confirms the user's subsequent session reports `emailVerified: true`.
+
+Expiry is tested independently: a dedicated synthetic signup fixture receives a one-second verification lifetime, then the captured link is followed after expiry and must redirect with an invalid/expired-token error. This keeps the positive path from depending on a two-second timer.
+
+This closes the local successful-link evidence gap noted in the invitation acceptance section above. The invitation test still intentionally uses a direct local-D1 verification fixture to isolate acceptance behavior; that fixture is not presented as email-link evidence. No production auth route or email provider is enabled, and no production D1 migration or deployment is performed.
