@@ -13,6 +13,7 @@ const publicFiles = [
   "app.js",
   "report-card-engine.mjs",
   "manifest.webmanifest",
+  "icon.svg",
   "sw.js"
 ];
 
