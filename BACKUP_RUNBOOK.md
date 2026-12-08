@@ -1,20 +1,21 @@
 # ClassBridge — D1 Backup and Restore Runbook
 
-Status: encrypted backups are verified in R2 and one archive has passed an isolated restore. Automated weekly backups are being enabled. Production migrations remain on hold.
+Status: three encrypted backup/manifest pairs are retained in private R2. The newest archive has passed an independent isolated D1 restore. Production migrations remain unapplied pending the remaining release review.
 
-## Current verified Cloudflare state — 2026-12-07
+## Current verified Cloudflare state — 2026-12-08
 
 - Production D1 database: `classbridge-db` (`78ae0166-0939-442b-ae17-987d12c8a5fc`).
-- Cloudflare reports 26 application tables and a database file size of 507,904 bytes.
-- Applied migrations are exactly `0001_initial`, `0002_assessments_and_results` and `0003_result_integrity_guards`.
-- All application tables are empty; only the three schema migration rows exist in `schema_migrations`.
-- A live `PRAGMA foreign_key_check` returned no violations.
-- Dedicated R2 bucket `classbridge-backups` exists and is bound to the Worker.
-- Two encrypted archive/manifest pairs are retained in the private R2 bucket:
+- Production schema remains at migrations `0001_initial`, `0002_assessments_and_results`, and `0003_result_integrity_guards`; 26 application tables.
+- A read-only production query confirmed those three migration versions and 26 tables. Production has not been modified by the restore test.
+- Dedicated private R2 bucket: `classbridge-backups`.
+- Three encrypted archive/manifest pairs are retained:
   - `classbridge-db/20261207T080625Z.sql.enc` and `classbridge-db/20261207T080625Z.manifest.json`
   - `classbridge-db/20261207T090456Z.sql.enc` and `classbridge-db/20261207T090456Z.manifest.json`
-- The second archive (`20261207T090456Z`) was successfully restored into the isolated D1 database `classbridge-restore-test` by GitHub Actions run `47856537932` (`restore-verified`).
-- The isolated migration release gate subsequently applied migrations 0004–0008 to that restore database and passed schema, foreign-key, rollback and concurrency checks in run `47861093490`. Production D1 remains unchanged.
+  - `classbridge-db/20261207T161915Z.sql.enc` and `classbridge-db/20261207T161915Z.manifest.json`
+- The newest archive (`20261207T161915Z`) was restored by GitHub Actions run `48053513494` into the newly created empty isolated database `classbridge-restore-verify-20261208` (`5dcebcdc-9ab2-4be7-b92b-1e861b5367b9`).
+- Restore result: `restore-verified`; 26 tables; migration versions exactly `0001`–`0003`; independent read-only verification returned zero foreign-key violations.
+- Earlier isolated release-gate run `47861093490` applied application migrations 0004–0008 to a separate isolated database and passed schema, rollback, concurrency and foreign-key checks (30 tables). This was not production.
+- No production migrations, Worker deployment, authentication routes, Resend secrets or live email delivery were enabled by these backup tests.
 - Google Drive backup remains deferred.
 
 ## Tooling committed to the repository
@@ -66,7 +67,7 @@ Run the workflow with:
 - `target_database_name`: the isolated database name;
 - `target_database_id`: the isolated database UUID.
 
-The workflow rejects malformed manifest keys, the production database name and production database ID before running. The restore script independently confirms that the target name matches its Cloudflare database ID and that the target is empty. It verifies the encrypted archive, decrypts it in the hosted runner, imports it only into that isolated database, then checks table count, migration versions and foreign-key integrity. A successful run must report `status: restore-verified`.
+The workflow rejects malformed manifest keys, the production database name and production database ID before running. The restore script independently confirms that the target name matches its Cloudflare database ID and that the target is empty. It verifies the encrypted archive, decrypts it in the hosted runner, imports it only into that isolated database, then checks table count, migration versions and foreign-key integrity. A successful run must report `status: restore-verified`. The 2026-12-08 run #3 restored the newest retained archive successfully; see the current verified state above.
 
 Do not put the encryption key, API token or any other secret in workflow inputs. The workflow reads the two repository secrets already used by the backup job. Keep the isolated database until the restore result is reviewed; it can be deleted after the evidence is recorded and retention is no longer required.
 
@@ -79,7 +80,7 @@ Do not put the encryption key, API token or any other secret in workflow inputs.
 5. The script creates an AES-256-GCM archive and timestamped object key under `classbridge-db/`. The SQL export is held in a temporary directory and removed on completion.
 6. The script uploads the encrypted archive to `classbridge-backups`, reads it back, checks its ciphertext checksum, decrypts it locally and checks the plaintext checksum.
 7. It then uploads and verifies the non-sensitive manifest. A successful command reports `status: verified`, both object keys, checksums, byte count and applied migrations.
-8. Confirm the archive and manifest are present in the R2 bucket. The verified restore history currently proves one of the two retained archives recoverable. Create and independently verify a third archive before any production migration. Retain at least three known-good archives; do not automatically delete older archives.
+8. Confirm the archive and manifest are present in the R2 bucket. The newest of the three retained archives has now passed an independent isolated restore. Retain at least three known-good archives; do not automatically delete older archives. Re-run an isolated restore after material changes to the backup format, encryption process or D1 schema.
 
 Never upload plaintext SQL to R2. Never put the encryption key in R2, Git, the manifest, Worker logs or chat. Do not overwrite the last known-good archive.
 
@@ -103,12 +104,12 @@ A successful restore reports `status: restore-verified`. Keep the isolated datab
 
 Migrations `0004_publication_version_guard.sql` through `0008_invitation_acceptance_guard.sql` are committed but not applied remotely. Do not apply any pending migration until:
 
-- an encrypted archive and manifest are present in `classbridge-backups`;
-- both objects have been read back and checksum-verified;
-- the archive has been restored into an isolated D1 database;
-- table count, migration versions and `PRAGMA foreign_key_check` pass;
-- the full repository test suite passes against the restored schema; and
-- the migration/recovery decision is documented.
+- at least three encrypted archive/manifest pairs are retained in `classbridge-backups`;
+- archive and manifest read-back checksums pass;
+- the newest archive has been restored into an empty isolated D1 database;
+- restored table count and migration versions match the manifest, and `PRAGMA foreign_key_check` returns no violations;
+- the repository CI suite passes, and pending migrations 0004–0008 have already passed the isolated schema/rollback/concurrency release-gate run; and
+- the migration/recovery decision is documented and explicitly approved before any production execution.
 
 A D1 export job, an R2 bucket binding, an untested archive or a successful local SQLite test alone is not proof of a working backup system.
 
