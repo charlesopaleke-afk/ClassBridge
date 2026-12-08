@@ -52,7 +52,7 @@ export default {
       }
     }
 
-    if (url.pathname.startsWith("/__test/school-api")) {
+    if (url.pathname === "/__test/school-api" || url.pathname.startsWith("/__test/school-api/")) {
       if (!authorized(request, env)) return json({ error: "not_found" }, 404);
       const apiPath = "/api/schools" + url.pathname.slice("/__test/school-api".length);
       const apiRequest = new Request(new URL(apiPath + url.search, request.url), request);
