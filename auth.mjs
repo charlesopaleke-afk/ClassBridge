@@ -94,6 +94,18 @@ export function createClassBridgeAuth(env, {
     baseOrigin
   );
 
+  return betterAuth({
+    appName: "ClassBridge",
+    database: env.DB,
+    secret,
+    baseURL: baseOrigin,
+    trustedOrigins,
+    emailAndPassword: {
+      enabled: emailAndPasswordEnabled,
+      requireEmailVerification,
+      resetPasswordTokenExpiresIn,
+      ...(sendResetPassword ? { sendResetPassword } : {})
+    },
     ...(sendVerificationEmail ? {
       emailVerification: {
         sendVerificationEmail,
