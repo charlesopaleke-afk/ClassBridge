@@ -1,5 +1,5 @@
-const CACHE_NAME = "classbridge-shell-v3";
-const APP_SHELL = ["/", "/index.html", "/app.css", "/app.js", "/report-card-engine.mjs", "/manifest.webmanifest", "/icon.svg"];
+const CACHE_NAME = "classbridge-shell-v4";
+const APP_SHELL = ["/", "/index.html", "/app.css", "/app.js", "/auth-portal.mjs", "/report-card-engine.mjs", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));
@@ -16,7 +16,7 @@ self.addEventListener("activate", event => {
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin || url.pathname === "/api" || url.pathname.startsWith("/api/")) return;
   event.respondWith(
     caches.match(event.request).then(cached => cached || fetch(event.request).then(response => {
       if (response.ok && response.type === "basic") {
