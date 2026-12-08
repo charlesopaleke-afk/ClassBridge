@@ -5,6 +5,15 @@ const MAX_BODY_BYTES = 16 * 1024;
 const STUDENT_STATUSES = new Set(["active", "withdrawn", "graduated", "transferred", "archived"]);
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
+function trustedOrigin(request, env) {
+  const origin = request.headers.get("origin");
+  if (!origin || typeof env?.BETTER_AUTH_TRUSTED_ORIGINS !== "string") return false;
+  let parsed;
+  try { parsed = new URL(origin); } catch { return false; }
+  if (parsed.origin !== origin || parsed.protocol !== "https:") return false;
+  return env.BETTER_AUTH_TRUSTED_ORIGINS.split(",").map((value) => value.trim()).filter(Boolean).includes(parsed.origin);
+}
+
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
