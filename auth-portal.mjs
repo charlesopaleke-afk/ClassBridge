@@ -48,7 +48,7 @@ function message(text, kind = "error") {
 
 function authForm(mode, notice = "") {
   const signup = mode === "signup";
-  return portalShell(`
+  showPage(portalShell(`
     <div class="auth-intro">
       <p class="auth-eyebrow">YOUR SCHOOL, CONNECTED</p>
       <h1>${signup ? "Create your account" : "Welcome back"}</h1>
@@ -66,7 +66,7 @@ function authForm(mode, notice = "") {
     <p class="auth-switch">${signup ? "Already have an account?" : "New to ClassBridge?"}
       <button type="button" class="auth-link" id="switchAuth">${signup ? "Sign in" : "Create an account"}</button>
     </p>
-  `);
+  `));
   document.getElementById("switchAuth").addEventListener("click", () => renderAuth(signup ? "signin" : "signup"));
   document.getElementById("authForm").addEventListener("submit", async event => {
     event.preventDefault();
@@ -137,7 +137,7 @@ function authError(body, status) {
 }
 
 function renderAuth(mode = "signin", notice = "") {
-  showPage(authForm(mode, notice));
+  authForm(mode, notice);
 }
 
 function renderUnavailable(text) {
