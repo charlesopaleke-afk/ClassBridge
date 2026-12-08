@@ -97,11 +97,9 @@ try {
   await assertStatus(migrationResponse, 200);
   const migration = await migrationResponse.json();
   assert.equal(migration.status, "migrated");
-  assert.ok(migration.createdTables.includes("user"));
-  assert.ok(migration.createdTables.includes("session"));
-  assert.ok(migration.createdTables.includes("account"));
-  assert.ok(migration.createdTables.includes("verification"));
-  assert.ok(migration.createdTables.includes("rateLimit"));
+  // The Better Auth schema is now installed by the versioned 0009 migration.
+  // getMigrations() therefore reports no pending generated tables here; verify
+  // the actual Worker-bound D1 schema below instead of its pending-work list.
 
   const schemaResponse = await request("/__test/schema", {
     headers: { "x-classbridge-test-control": controlToken }
