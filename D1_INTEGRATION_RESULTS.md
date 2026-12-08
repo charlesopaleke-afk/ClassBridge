@@ -48,7 +48,7 @@ Observed result:
 
 These tests used Cloudflare's D1 API batch endpoint against an actual remote D1 database. They verify D1's atomic batch rollback and uniqueness behavior for the SQL sequence used by the acceptance service.
 
-CI run #325 now closes the local Worker-binding gap in an isolated Wrangler Worker. The harness uses a real Better Auth session cookie, resolves the session through `auth.api.getSession`, and calls the acceptance service against the Worker `env.DB.batch()` binding. It verifies that an unverified session is rejected, an injected audit insert failure rolls back all earlier invitation writes, two concurrent acceptance requests yield one winner and one loser, exactly one claim/identity link/membership activation/audit event remains, and token replay is rejected. The test-only fixture directly marks the synthetic user email as verified in local D1; it does not claim to test a successful verification-email click. The Worker test routes are not present in production `worker.js`.
+CI run #325 now closes the local Worker-binding gap in an isolated Wrangler Worker. The harness uses a real Better Auth session cookie, resolves the session through `auth.api.getSession`, and calls the acceptance service against the Worker `env.DB.batch()` binding. It verifies that an unverified session is rejected, an injected audit insert failure rolls back all earlier invitation writes, two concurrent acceptance requests yield one winner and one loser, exactly one claim/identity link/membership activation/audit event remains, and token replay is rejected. The invitation test first proves an unverified invitee is rejected, then follows that invitee's captured Better Auth verification URL through the same local Worker and confirms the session reports `emailVerified: true` before testing acceptance. The test-only direct-D1 email-verification endpoint has been removed. The Worker test routes are not present in production `worker.js`.
 
 The repeatable script `d1-integration.mjs` now exists. It requires `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` and `CLASSBRIDGE_D1_TEST_DATABASE_ID`, refuses the production database ID, and accepts only database names beginning `classbridge-integration-`. The current isolated database is retained for repeatable testing and contains synthetic fixtures only.
 
@@ -69,3 +69,10 @@ The isolated Wrangler Worker/D1 integration now follows a captured Better Auth v
 Expiry is tested independently: a dedicated synthetic signup fixture receives a one-second verification lifetime, then the captured link is followed after expiry and must redirect with an invalid/expired-token error. This keeps the positive path from depending on a two-second timer.
 
 This closes the local successful-link evidence gap noted in the invitation acceptance section above. The invitation test still intentionally uses a direct local-D1 verification fixture to isolate acceptance behavior; that fixture is not presented as email-link evidence. No production auth route or email provider is enabled, and no production D1 migration or deployment is performed.
+
+
+## Invitation acceptance now depends on the real verification link — 2026-12-08
+
+The invitation acceptance integration no longer mutates the Better Auth user's `emailVerified` field directly. It first attempts acceptance while the invitee is unverified and confirms rejection with no claim, membership activation or audit row. It then follows the captured verification URL through Better Auth's real local Worker route, checks the resulting session is verified, and proceeds with the existing injected-rollback, concurrent acceptance, final-state and replay assertions.
+
+The local test-only `/__test/mark-email-verified` endpoint has been removed. Email delivery remains a captured local outbox only; production authentication and email delivery remain disabled.
