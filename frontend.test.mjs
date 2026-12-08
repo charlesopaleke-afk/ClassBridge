@@ -55,6 +55,11 @@ test("PWA manifest and service worker use a versioned local app-shell cache", ()
 });
 
 
+test("auth bootstrap preserves the demo dashboard when authentication is disabled or unavailable", () => {
+  assert.match(authPortal, /if \(result\.response\.status === 404 \|\| result\.response\.status >= 500\) \{[\s\S]*?return;/);
+  assert.doesNotMatch(authPortal, /if \(result\.response\.status === 503\) \{\s*renderUnavailable/);
+});
+
 test("authenticated preview portal uses same-origin API routes and keeps API responses out of PWA cache", () => {
   assert.ok(html.includes('src="/auth-portal.mjs"'));
   assert.ok(authPortal.includes('credentials: "same-origin"'));
