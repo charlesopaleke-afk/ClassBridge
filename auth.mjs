@@ -106,6 +106,18 @@ export function createClassBridgeAuth(env, {
       resetPasswordTokenExpiresIn,
       ...(sendResetPassword ? { sendResetPassword } : {})
     },
+    rateLimit: {
+      enabled: true,
+      window: 60,
+      max: 100,
+      storage: "database",
+      customRules: {
+        "/sign-up/email": { window: 60, max: 5 },
+        "/sign-in/email": { window: 60, max: 5 },
+        "/request-password-reset": { window: 3600, max: 3 },
+        "/send-verification-email": { window: 3600, max: 3 }
+      }
+    },
     ...(sendVerificationEmail ? {
       emailVerification: {
         sendVerificationEmail,
