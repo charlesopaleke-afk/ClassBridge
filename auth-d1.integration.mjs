@@ -155,23 +155,51 @@ try {
     await setInsertFault(table, "remove");
 
     const stateAfterFailure = await authState(failedEmail);
+    const expectedPartialState = table === "account"
+      ? { userCount: 1, accountCount: 0, sessionCount: 0 }
+      : { userCount: 1, accountCount: 1, sessionCount: 0 };
+    assert.deepEqual(stateAfterFailure, expectedPartialState,
+      `failed ${table} insert must expose its actual partial-registration state`);
+
+    // Better Auth does not automatically roll back the earlier user/account
+    // writes for this injected failure. A retry must not be described as safe
+    // until the incomplete identity has been explicitly compensated.
+    const retryBeforeCleanup = await request("/api/auth/sign-up/email", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Fault Recovery User", email: failedEmail, password: testPassword })
+    });
+    assert.notEqual(retryBeforeCleanup.status, 200,
+      "retrying an incomplete registration without compensation must not be treated as successful");
+
+    const cleanupResponse = await request("/__test/cleanup-incomplete-signup", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-classbridge-test-control": controlToken
+      },
+      body: JSON.stringify({ email: failedEmail })
+    });
+    await assertStatus(cleanupResponse, 200);
+    assert.equal((await authState(failedEmail)).userCount, 0,
+      "test-only compensation must remove the incomplete identity before retry");
+
     const retrySignup = await request("/api/auth/sign-up/email", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ name: "Fault Recovery User", email: failedEmail, password: testPassword })
     });
+    await assertStatus(retrySignup, 200);
     const retryState = await authState(failedEmail);
     failureRecovery[table] = {
       firstAttemptStatus: failedSignup.status,
       stateAfterFailure,
-      retryStatus: retrySignup.status,
-      stateAfterRetry: retryState
+      retryBeforeCleanupStatus: retryBeforeCleanup.status,
+      retryAfterCleanupStatus: retrySignup.status,
+      stateAfterCleanupRetry: retryState,
+      recovery: "requires explicit compensation; not an automatic Better Auth rollback"
     };
-    assert.equal(retrySignup.status, 200,
-      `registration must recover after removing the injected ${table} insert fault; observed ${JSON.stringify(failureRecovery[table])}`);
-    assert.equal(retryState.userCount, 1);
-    assert.equal(retryState.accountCount, 1);
-    assert.equal(retryState.sessionCount, 1);
+    assert.deepEqual(retryState, { userCount: 1, accountCount: 1, sessionCount: 1 });
   }
 
   const email = `auth-d1-${Date.now()}@example.invalid`;
