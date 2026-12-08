@@ -59,6 +59,8 @@ test("authenticated preview portal uses same-origin API routes and keeps API res
   assert.ok(authPortal.includes('"/api/me/schools"'));
   assert.ok(authPortal.includes('"/api/auth/sign-in/email"'));
   assert.ok(authPortal.includes('"/api/auth/sign-up/email"'));
+  assert.ok(authPortal.includes('"/api/auth/reset-password"'));
+  assert.ok(authPortal.includes('new URLSearchParams(location.search)'));
   assert.ok(authPortal.includes('"/api/schools/"'));
   assert.ok(worker.includes('url.pathname === "/api" || url.pathname.startsWith("/api/")'));
   assert.ok(pagesWorker.includes("classbridge-api.charlesopaleke.workers.dev"));
