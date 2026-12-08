@@ -536,6 +536,77 @@ try {
     replayStatus: reusedInvitation.status
   };
 
+  // Verify first-admin onboarding against the real isolated Worker-bound D1.
+  const onboardingRequest = async (slug, extra = {}) => request("/__test/create-school", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-classbridge-test-control": controlToken,
+      cookie: inviteeCookie
+    },
+    body: JSON.stringify({
+      name: "Bright Future Academy",
+      slug,
+      address: "Abeokuta, Ogun State",
+      contactPhone: "+234 801 234 5678",
+      ...extra
+    })
+  });
+  const onboardedSchoolResponse = await onboardingRequest("bright-future-academy");
+  await assertStatus(onboardedSchoolResponse, 201);
+  const onboardedSchool = await onboardedSchoolResponse.json();
+  assert.equal(onboardedSchool.school.slug, "bright-future-academy");
+  assert.equal(onboardedSchool.membership.role, "school_admin");
+  assert.equal(onboardedSchool.membership.status, "active");
+
+  const onboardingState = async (slug) => {
+    const response = await request("/__test/school-onboarding-state?slug=" + encodeURIComponent(slug), {
+      headers: { "x-classbridge-test-control": controlToken }
+    });
+    await assertStatus(response, 200);
+    return response.json();
+  };
+  const initialOnboardingState = await onboardingState("bright-future-academy");
+  assert.equal(Number(initialOnboardingState.school_count), 1);
+  assert.equal(Number(initialOnboardingState.admin_count), 1);
+  assert.equal(Number(initialOnboardingState.audit_count), 1);
+
+  const forgedOnboarding = await onboardingRequest("forged-onboarding-school", {
+    role: "school_admin",
+    profileId: "attacker-profile"
+  });
+  await assertStatus(forgedOnboarding, 400);
+
+  const duplicateSlug = await onboardingRequest("bright-future-academy");
+  await assertStatus(duplicateSlug, 409);
+
+  const onboardingAuditFault = async (action) => {
+    const response = await request("/__test/school-onboarding-audit-fault", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-classbridge-test-control": controlToken },
+      body: JSON.stringify({ action })
+    });
+    await assertStatus(response, 200);
+  };
+  await onboardingAuditFault("install");
+  const failedOnboardingBatch = await onboardingRequest("school-onboarding-rollback");
+  await assertStatus(failedOnboardingBatch, 503);
+  await onboardingAuditFault("remove");
+  const rolledBackOnboardingState = await onboardingState("school-onboarding-rollback");
+  assert.equal(Number(rolledBackOnboardingState.school_count), 0);
+  assert.equal(Number(rolledBackOnboardingState.admin_count), 0);
+  assert.equal(Number(rolledBackOnboardingState.audit_count), 0);
+
+  const schoolOnboardingEvidence = {
+    createdSchool: onboardedSchool.school,
+    initialAdmin: onboardedSchool.membership,
+    initialState: initialOnboardingState,
+    forgedAuthorityStatus: forgedOnboarding.status,
+    duplicateSlugStatus: duplicateSlug.status,
+    injectedAuditFailureStatus: failedOnboardingBatch.status,
+    rollbackState: rolledBackOnboardingState
+  };
+
   const resetRequest = await request("/api/auth/request-password-reset", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -646,6 +717,7 @@ try {
     passwordReset: "captured email; token consumed once; expired reset token rejected",
     operationFailureRecovery: failureRecovery,
     invitationAcceptance: invitationAcceptanceEvidence,
+    schoolOnboarding: schoolOnboardingEvidence,
     target: "Wrangler local D1 only; no remote D1 access"
   }, null, 2) + "\n");
 } catch (error) {
