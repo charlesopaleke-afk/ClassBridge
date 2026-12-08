@@ -1,6 +1,6 @@
 # ClassBridge — Authenticated School Context
 
-Status: dependency-free request-context adapter implemented and tested; not connected to the deployed Worker.
+Status: request-context adapter implemented; real Better Auth session + D1 identity/membership integration is under local CI validation. Not connected to the deployed Worker.
 
 ## Identity model
 
@@ -27,9 +27,9 @@ Migration `0006_auth_identity_links.sql` introduces a one-to-one mapping from Be
 
 ## Not yet enabled
 
-- No Better Auth package import or generated auth schema is present.
-- Migration 0006 is committed for review but has not been applied to D1.
+- Better Auth 1.7.29 and its generated auth schema are exercised in the isolated local D1 harness.
+- Migration 0006 is applied only to the isolated local D1 test database; it has not been applied to production D1.
 - No Worker route calls this helper.
 - No sign-in, sign-up, verification or password-reset endpoint is active.
 - No Worker deployment has occurred.
-- The helper must be exercised against the exact Better Auth version and isolated D1 after a package-managed build is available.
+- The local integration suite now applies application migrations 0001–0008 and Better Auth's generated schema to one isolated D1 database, then tests session-to-profile-to-membership resolution. This is not a production migration or deployment.
