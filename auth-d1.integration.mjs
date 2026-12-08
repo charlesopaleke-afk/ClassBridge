@@ -259,9 +259,13 @@ try {
     [302, 303].includes(successfulVerificationResponse.status),
     `valid verification link should redirect after verification, received HTTP ${successfulVerificationResponse.status}`
   );
-  assert.ok(
-    (successfulVerificationResponse.headers.get("location") || "").startsWith(origin),
-    "successful verification should redirect to the configured callback origin"
+  const successfulVerificationLocation = successfulVerificationResponse.headers.get("location") || "";
+  assert.ok(successfulVerificationLocation,
+    "successful verification should include a callback redirect location");
+  assert.equal(
+    new URL(successfulVerificationLocation, origin).origin,
+    origin,
+    "successful verification should redirect within the configured callback origin"
   );
 
   const setCookies = signupResponse.headers.getSetCookie();
