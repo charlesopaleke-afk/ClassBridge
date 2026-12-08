@@ -53,6 +53,7 @@ The initial defaults separate teacher entry, leadership review/approval and admi
 ## Implementation status
 
 - `authorization.mjs` contains dependency-free, fail-closed permission primitives.
+- `school-onboarding.mjs` now implements the isolated first-school creation service: it requires a server-derived Better Auth user with `emailVerified === true`, rejects browser-supplied authority fields, and batches profile/identity-link creation (when needed), school, active `school_admin` membership and `school.created` audit event. The isolated D1 integration suite covers successful creation, duplicate slug, forged authority fields and rollback on an injected audit failure. This service is not yet exposed by the production Worker; request-size enforcement and protected route wiring remain required before exposure.
 - `resource-authorization.mjs` adds D1-row-backed teacher assignment and parent-child published-result scope guards. Its tests cover cross-school/session/class/arm/subject access, inactive/unverified links and unpublished results. The Worker must load the assignment/link from D1 before calling these helpers; never accept these rows from the browser.
 - `authorization.test.mjs` covers active membership matching, cross-school denial, inactive membership denial, unknown roles and core role separation.
 - These primitives are not yet wired into production Worker routes.
