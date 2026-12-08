@@ -3,7 +3,7 @@
 // profile. Never pass client-supplied role, profile ID, or membership data.
 export const ROLE_PERMISSIONS = Object.freeze({
   school_admin: Object.freeze([
-    'school:read', 'memberships:read', 'memberships:manage',
+    'school:read', 'school:manage', 'memberships:read', 'memberships:manage',
     'academics:read', 'academics:manage', 'students:read', 'students:manage',
     'staff:read', 'staff:manage', 'results:read', 'results:enter_scores',
     'results:submit', 'results:review', 'results:approve', 'results:publish',

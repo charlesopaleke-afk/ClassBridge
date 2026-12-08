@@ -34,7 +34,7 @@ Never accept `profile_id`, `membership_id`, `role` or permission arrays from the
 | Read audit history | Yes | Yes | No | No | No | No | No |
 | Manage parent links | Yes | Yes | No | No | No | No | No |
 
-`*` Teacher score entry and submission are further limited to assigned classes, subjects, academic sessions and editable result-sheet states.
+`* ` Teacher score entry and submission are further limited to assigned classes, subjects, academic sessions and editable result-sheet states.
 
 ## Resource-level restrictions
 
@@ -53,10 +53,23 @@ The initial defaults separate teacher entry, leadership review/approval and admi
 ## Implementation status
 
 - `authorization.mjs` contains dependency-free, fail-closed permission primitives.
-- `resource-authorization.mjs` adds D1-row-backed teacher assignment and parent-child published-result scope guards. Its tests cover cross-school/session/class/arm/subject access, inactive/unverified links and unpublished results. The Worker must load the assignment/link from D1 before calling these helpers; never accept these rows from the browser.
-- `authorization.test.mjs` covers active membership matching, cross-school denial, inactive membership denial, unknown roles and core role separation.
-- These primitives are not yet wired into production Worker routes.
-- `auth-context.mjs` now passes a real local D1 integration test with Better Auth 1.7.29: the session identity is resolved, mapped through `auth_identity_links`, and checked against the selected school's membership and school status. CI run #320 applies application migrations 0001–0008 and Better Auth's generated schema to one isolated local D1 database; it verifies active membership, cross-school denial, suspended-school denial, invited-membership denial and missing-session rejection.
-- `result-workflow.mjs` loads active memberships from D1 for the authenticated profile, checks score-entry permission and teacher assignment scope, validates enrolled learners and template components, and commits a bounded score batch with result-event and audit-log records in one D1 batch.
-- The service is deliberately not exposed by `worker.js`: production Worker wiring, resource-scope integration, audit writes for protected request routes, pilot policy approval and the third independently verified backup remain release gates.
-- Teacher assignment and parent/student data-scope helpers have dependency-free unit coverage, but must be loaded from D1 and exercised end-to-end before protected routes are enabled.
+- `school-onboarding.mjs` implements first-school creation from a server-derived Better Auth user with `emailVerified === true`. It rejects browser-supplied authority fields and batches profile/identity-link creation (when needed), school, active `school_admin` membership and `school.created` audit event.
+- `resource-authorization.mjs` adds D1-row-backed teacher assignment and parent-child published-result scope guards. The Worker must load assignment/link rows from D1 before calling these helpers; never accept them from the browser.
+- `auth-context.mjs` resolves Better Auth sessions to application profiles through `auth_identity_links`, then checks the selected school's active membership and school status.
+- `result-workflow.mjs` loads active memberships from D1, checks score-entry permission and teacher assignment scope, validates enrolled learners and template components, and commits bounded score batches with result-event and audit-log records in one D1 batch.
+- The school-context, school-read, membership-read and school-update handlers are wired into `worker.js`. They resolve the server session, enforce exact-school active membership and role permissions, validate requests and audit updates.
+- Student, staff, academic and results resource routes are not yet wired as protected Worker endpoints. Resource-scope helpers still require end-to-end route integration and tests before those routes can be released.
+
+## School API release gates
+
+The school routes remain fail-closed and unreachable to production callers until the independent authentication and email-delivery switches are explicitly enabled and correctly configured. Those switches remain off.
+
+The school API has unit and isolated Worker-bound D1 integration coverage for onboarding, school context/read, membership permissions, cross-school and suspended-school denial, missing-session rejection, settings updates and persisted audit logging.
+
+The following remain separate release gates:
+- Independent review and pilot-school approval of the authorization policy.
+- Resource-specific student, staff, academic, attendance, assessment and result route implementation and tenant-isolation testing.
+- The third independently verified backup.
+- A separately approved production release, including environment review and deployment planning.
+
+No production deployment, remote/production D1 migration or write, secret change, or auth/email feature-flag change is part of this implementation milestone.

@@ -324,6 +324,13 @@ try {
     membershipId: "membership-context-active"
   });
   await seedSchoolContext({
+    schoolId: "school-context-admin",
+    schoolName: "Admin Context School",
+    schoolSlug: "admin-context-school",
+    membershipId: "membership-context-admin",
+    role: "school_admin"
+  });
+  await seedSchoolContext({
     schoolId: "school-context-suspended",
     schoolName: "Suspended Context School",
     schoolSlug: "suspended-context-school",
@@ -367,6 +374,92 @@ try {
 
   const noSessionContext = await schoolContext(contextSchoolId, "");
   await assertStatus(noSessionContext, 401);
+
+  // Exercise the protected Worker API handlers against the same isolated D1.
+  const schoolApi = async (path, { method = "GET", body, cookie = cookieHeader, origin } = {}) => request("/__test/school-api" + path, {
+    method,
+    headers: {
+      "x-classbridge-test-control": controlToken,
+      ...(cookie ? { cookie } : {}),
+      ...(body !== undefined ? { "content-type": "application/json" } : {}),
+      ...(origin ? { origin } : {})
+    },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {})
+  });
+  const schoolCreationViaApi = await schoolApi("", {
+    method: "POST",
+    body: {
+      name: "API Onboarding Academy",
+      slug: "api-onboarding-academy",
+      address: "Ibadan, Oyo State"
+    },
+    origin
+  });
+  await assertStatus(schoolCreationViaApi, 201);
+  const schoolCreationViaApiBody = await schoolCreationViaApi.json();
+  assert.equal(schoolCreationViaApiBody.school.slug, "api-onboarding-academy");
+  assert.equal(schoolCreationViaApiBody.membership.role, "school_admin");
+
+  const activeSchoolApiContext = await schoolApi("/" + contextSchoolId + "/context");
+  await assertStatus(activeSchoolApiContext, 200);
+  const activeSchoolApiContextBody = await activeSchoolApiContext.json();
+  assert.equal(activeSchoolApiContextBody.role, "teacher");
+  assert.equal(activeSchoolApiContextBody.schoolId, contextSchoolId);
+
+  const activeSchoolRead = await schoolApi("/" + contextSchoolId);
+  await assertStatus(activeSchoolRead, 200);
+  assert.equal((await activeSchoolRead.json()).school.slug, "active-context-school");
+
+  const schoolAdminMembershipList = await schoolApi("/school-context-admin/memberships");
+  await assertStatus(schoolAdminMembershipList, 200);
+  assert.ok((await schoolAdminMembershipList.json()).memberships.length >= 1);
+
+  const teacherMembershipList = await schoolApi("/" + contextSchoolId + "/memberships");
+  await assertStatus(teacherMembershipList, 403);
+
+  const crossSchoolApi = await schoolApi("/school-not-linked/context");
+  await assertStatus(crossSchoolApi, 403);
+  const suspendedSchoolApi = await schoolApi("/school-context-suspended");
+  await assertStatus(suspendedSchoolApi, 403);
+  const noSessionSchoolApi = await schoolApi("/" + contextSchoolId, { cookie: "" });
+  await assertStatus(noSessionSchoolApi, 401);
+
+  const adminSchoolUpdate = await schoolApi("/school-context-admin", {
+    method: "PATCH",
+    body: { name: "Admin Context School Updated", contactEmail: "ADMIN@EXAMPLE.COM" },
+    origin: origin
+  });
+  await assertStatus(adminSchoolUpdate, 200);
+  const updatedAdminSchool = await adminSchoolUpdate.json();
+  assert.equal(updatedAdminSchool.school.name, "Admin Context School Updated");
+  const schoolApiAuditResponse = await request("/__test/school-api-audit?schoolId=school-context-admin", {
+    headers: { "x-classbridge-test-control": controlToken }
+  });
+  await assertStatus(schoolApiAuditResponse, 200);
+  const schoolApiAudit = await schoolApiAuditResponse.json();
+  assert.equal(schoolApiAudit.audit_count, 1);
+  assert.equal(schoolApiAudit.events[0].action, "school.updated");
+  assert.deepEqual(JSON.parse(schoolApiAudit.events[0].metadata_json).fields, ["contact_email", "name"]);
+  const teacherSchoolUpdate = await schoolApi("/" + contextSchoolId, {
+    method: "PATCH",
+    body: { name: "Should Not Update" },
+    origin: origin
+  });
+  await assertStatus(teacherSchoolUpdate, 403);
+
+  const schoolApiEvidence = {
+    schoolCreationStatus: schoolCreationViaApi.status,
+    activeContextStatus: activeSchoolApiContext.status,
+    schoolReadStatus: activeSchoolRead.status,
+    adminMembershipListStatus: schoolAdminMembershipList.status,
+    teacherMembershipListStatus: teacherMembershipList.status,
+    crossSchoolStatus: crossSchoolApi.status,
+    suspendedSchoolStatus: suspendedSchoolApi.status,
+    missingSessionStatus: noSessionSchoolApi.status,
+    adminUpdateStatus: adminSchoolUpdate.status,
+    auditEventCount: schoolApiAudit.audit_count,
+    teacherUpdateStatus: teacherSchoolUpdate.status
+  };
 
   const expireResponse = await request("/__test/expire-session", {
     method: "POST",
@@ -536,6 +629,77 @@ try {
     replayStatus: reusedInvitation.status
   };
 
+  // Verify first-admin onboarding against the real isolated Worker-bound D1.
+  const onboardingRequest = async (slug, extra = {}) => request("/__test/create-school", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-classbridge-test-control": controlToken,
+      cookie: inviteeCookie
+    },
+    body: JSON.stringify({
+      name: "Bright Future Academy",
+      slug,
+      address: "Abeokuta, Ogun State",
+      contactPhone: "+234 801 234 5678",
+      ...extra
+    })
+  });
+  const onboardedSchoolResponse = await onboardingRequest("bright-future-academy");
+  await assertStatus(onboardedSchoolResponse, 201);
+  const onboardedSchool = await onboardedSchoolResponse.json();
+  assert.equal(onboardedSchool.school.slug, "bright-future-academy");
+  assert.equal(onboardedSchool.membership.role, "school_admin");
+  assert.equal(onboardedSchool.membership.status, "active");
+
+  const onboardingState = async (slug) => {
+    const response = await request("/__test/school-onboarding-state?slug=" + encodeURIComponent(slug), {
+      headers: { "x-classbridge-test-control": controlToken }
+    });
+    await assertStatus(response, 200);
+    return response.json();
+  };
+  const initialOnboardingState = await onboardingState("bright-future-academy");
+  assert.equal(Number(initialOnboardingState.school_count), 1);
+  assert.equal(Number(initialOnboardingState.admin_count), 1);
+  assert.equal(Number(initialOnboardingState.audit_count), 1);
+
+  const forgedOnboarding = await onboardingRequest("forged-onboarding-school", {
+    role: "school_admin",
+    profileId: "attacker-profile"
+  });
+  await assertStatus(forgedOnboarding, 400);
+
+  const duplicateSlug = await onboardingRequest("bright-future-academy");
+  await assertStatus(duplicateSlug, 409);
+
+  const onboardingAuditFault = async (action) => {
+    const response = await request("/__test/school-onboarding-audit-fault", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-classbridge-test-control": controlToken },
+      body: JSON.stringify({ action })
+    });
+    await assertStatus(response, 200);
+  };
+  await onboardingAuditFault("install");
+  const failedOnboardingBatch = await onboardingRequest("school-onboarding-rollback");
+  await assertStatus(failedOnboardingBatch, 503);
+  await onboardingAuditFault("remove");
+  const rolledBackOnboardingState = await onboardingState("school-onboarding-rollback");
+  assert.equal(Number(rolledBackOnboardingState.school_count), 0);
+  assert.equal(Number(rolledBackOnboardingState.admin_count), 0);
+  assert.equal(Number(rolledBackOnboardingState.audit_count), 0);
+
+  const schoolOnboardingEvidence = {
+    createdSchool: onboardedSchool.school,
+    initialAdmin: onboardedSchool.membership,
+    initialState: initialOnboardingState,
+    forgedAuthorityStatus: forgedOnboarding.status,
+    duplicateSlugStatus: duplicateSlug.status,
+    injectedAuditFailureStatus: failedOnboardingBatch.status,
+    rollbackState: rolledBackOnboardingState
+  };
+
   const resetRequest = await request("/api/auth/request-password-reset", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -646,6 +810,8 @@ try {
     passwordReset: "captured email; token consumed once; expired reset token rejected",
     operationFailureRecovery: failureRecovery,
     invitationAcceptance: invitationAcceptanceEvidence,
+    schoolOnboarding: schoolOnboardingEvidence,
+    schoolApi: schoolApiEvidence,
     target: "Wrangler local D1 only; no remote D1 access"
   }, null, 2) + "\n");
 } catch (error) {

@@ -3,6 +3,8 @@ import { createClassBridgeAuth, handleClassBridgeAuthRequest } from "./auth.mjs"
 import { resolveAuthenticatedSchoolContext } from "./auth-context.mjs";
 import { acceptSchoolInvitation } from "./invitation-acceptance.mjs";
 import { hashInvitationSecret } from "./invitation-security.mjs";
+import { createSchoolForVerifiedUser } from "./school-onboarding.mjs";
+import { handleSchoolApiRequest } from "./school-api.mjs";
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -48,6 +50,62 @@ export default {
       } catch (error) {
         return json({ error: "migration_failed", message: error instanceof Error ? error.message : "unknown" }, 500);
       }
+    }
+
+    if (url.pathname === "/__test/school-api" || url.pathname.startsWith("/__test/school-api/")) {
+      if (!authorized(request, env)) return json({ error: "not_found" }, 404);
+      const apiPath = "/api/schools" + url.pathname.slice("/__test/school-api".length);
+      const apiRequest = new Request(new URL(apiPath + url.search, request.url), request);
+      const response = await handleSchoolApiRequest({ request: apiRequest, env, auth });
+      return response || json({ error: "not_found" }, 404);
+    }
+
+    if (url.pathname === "/__test/school-api-audit") {
+      if (request.method !== "GET" || !authorized(request, env)) return json({ error: "not_found" }, 404);
+      const schoolId = url.searchParams.get("schoolId");
+      if (!schoolId || schoolId.length > 128) return json({ error: "invalid_school_id" }, 400);
+      const rows = await env.DB.prepare(
+        "SELECT action, metadata_json, COUNT(*) OVER () AS audit_count FROM audit_logs WHERE school_id = ? AND action = 'school.updated' ORDER BY created_at DESC LIMIT 10"
+      ).bind(schoolId).all();
+      return json({ audit_count: rows.results.length, events: rows.results });
+    }
+
+    if (url.pathname === "/__test/create-school") {
+      if (request.method !== "POST" || !authorized(request, env)) return json({ error: "not_found" }, 404);
+      const session = await auth.api.getSession({ headers: request.headers });
+      if (!session?.user || !session?.session) return json({ ok: false, status: 401, error: "unauthorized" }, 401);
+      const body = await request.json().catch(() => null);
+      const result = await createSchoolForVerifiedUser({
+        db: env.DB,
+        sessionUser: session.user,
+        input: body,
+        requestId: request.headers.get("cf-ray")
+      });
+      return json(result, result.status);
+    }
+
+    if (url.pathname === "/__test/school-onboarding-state") {
+      if (request.method !== "GET" || !authorized(request, env)) return json({ error: "not_found" }, 404);
+      const slug = url.searchParams.get("slug");
+      if (!slug || slug.length > 64) return json({ error: "invalid_slug" }, 400);
+      const state = await env.DB.prepare(
+        "SELECT COUNT(*) AS school_count, (SELECT COUNT(*) FROM school_memberships sm JOIN schools s ON s.id = sm.school_id WHERE s.slug = ? AND sm.role = 'school_admin' AND sm.status = 'active') AS admin_count, (SELECT COUNT(*) FROM audit_logs al JOIN schools s ON s.id = al.school_id WHERE s.slug = ? AND al.action = 'school.created') AS audit_count FROM schools WHERE slug = ?"
+      ).bind(slug, slug, slug).first();
+      return json(state || { school_count: 0, admin_count: 0, audit_count: 0 });
+    }
+
+    if (url.pathname === "/__test/school-onboarding-audit-fault") {
+      if (request.method !== "POST" || !authorized(request, env)) return json({ error: "not_found" }, 404);
+      const body = await request.json().catch(() => ({}));
+      if (!["install", "remove"].includes(body.action)) return json({ error: "invalid_action" }, 400);
+      if (body.action === "install") {
+        await env.DB.prepare(
+          "CREATE TRIGGER IF NOT EXISTS __test_fail_school_onboarding_audit BEFORE INSERT ON audit_logs WHEN NEW.action = 'school.created' BEGIN SELECT RAISE(ABORT, 'injected school onboarding audit failure'); END"
+        ).run();
+      } else {
+        await env.DB.prepare("DROP TRIGGER IF EXISTS __test_fail_school_onboarding_audit").run();
+      }
+      return json({ status: body.action + "ed" });
     }
 
     if (url.pathname === "/__test/seed-school-context") {

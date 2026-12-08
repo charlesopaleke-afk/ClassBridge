@@ -162,3 +162,19 @@ test("auth route prefix is matched exactly and does not capture adjacent paths",
   assert.equal(response.status, 404);
   assert.deepEqual(await response.json(), { error: "not_found" });
 });
+
+test("school APIs remain unreachable while authentication is disabled", async () => {
+  for (const [path, method] of [
+    ["/api/schools", "POST"],
+    ["/api/schools/school-a/context", "GET"],
+    ["/api/schools/school-a", "GET"],
+    ["/api/schools/school-a", "PATCH"],
+    ["/api/schools/school-a/memberships", "GET"]
+  ]) {
+    const response = await worker.fetch(request(path, method), mockEnv());
+    assert.equal(response.status, 404);
+    assert.deepEqual(await response.json(), { error: "not_found" });
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(response.headers.get("x-frame-options"), "DENY");
+  }
+});
