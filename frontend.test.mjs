@@ -54,13 +54,13 @@ test("PWA manifest and service worker use a versioned local app-shell cache", ()
 
 
 test("authenticated preview portal uses same-origin API routes and keeps API responses out of PWA cache", () => {
-  assert.match(html, /src="\\/auth-portal\\.mjs"/);
-  assert.match(authPortal, /credentials: "same-origin"/);
-  assert.match(authPortal, /\\/api\\/me\\/schools/);
-  assert.match(authPortal, /\\/api\\/auth\\/sign-in\\/email/);
-  assert.match(authPortal, /\\/api\\/auth\\/sign-up\\/email/);
-  assert.match(authPortal, /\\/api\\/schools\\//);
-  assert.match(worker, /url\\.pathname === "\\/api" \\|\\| url\\.pathname\\.startsWith("\\/api\\/")/);
-  assert.match(pagesWorker, /classbridge-api\\.charlesopaleke\\.workers\\.dev/);
-  assert.match(pagesWorker, /env\\.ASSETS\\.fetch/);
+  assert.ok(html.includes('src="/auth-portal.mjs"'));
+  assert.ok(authPortal.includes('credentials: "same-origin"'));
+  assert.ok(authPortal.includes('"/api/me/schools"'));
+  assert.ok(authPortal.includes('"/api/auth/sign-in/email"'));
+  assert.ok(authPortal.includes('"/api/auth/sign-up/email"'));
+  assert.ok(authPortal.includes('"/api/schools/"'));
+  assert.ok(worker.includes('url.pathname === "/api" || url.pathname.startsWith("/api/")'));
+  assert.ok(pagesWorker.includes("classbridge-api.charlesopaleke.workers.dev"));
+  assert.ok(pagesWorker.includes("env.ASSETS.fetch"));
 });
