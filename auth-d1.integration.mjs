@@ -892,8 +892,7 @@ try {
     schoolApi: schoolApiEvidence,
     studentApi: studentApiEvidence,
     target: "Wrangler local D1 only; no remote D1 access"
-  }, null, 2) + "
-");
+  }, null, 2) + "\n");
 } catch (error) {
   process.stderr.write(`Local Better Auth D1 integration failed: ${error.stack || error}
 `);
