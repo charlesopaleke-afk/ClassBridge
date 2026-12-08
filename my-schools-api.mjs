@@ -1,5 +1,3 @@
-import { jsonResponse } from "./response.mjs";
-
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
 const MAX_OFFSET = 1000000;
