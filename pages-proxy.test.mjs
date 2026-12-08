@@ -54,9 +54,10 @@ test("Pages proxy returns a safe 503 when the API Worker cannot be reached", asy
       {}
     );
     assert.equal(response.status, 503);
-    assert.deepEqual(await response.json(), { error: "api_unavailable" });
+    const responseText = await response.text();
+    assert.deepEqual(JSON.parse(responseText), { error: "api_unavailable" });
     assert.equal(response.headers.get("cache-control"), "no-store");
-    assert.equal((await response.text()).includes("private"), false);
+    assert.equal(responseText.includes("private"), false);
   } finally {
     globalThis.fetch = originalFetch;
   }
