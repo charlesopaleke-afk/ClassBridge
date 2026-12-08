@@ -457,13 +457,28 @@ try {
   assert.equal(Number(stateAfterUnverified.claim_count), 0);
   assert.equal(Number(stateAfterUnverified.audit_count), 0);
 
-  const markVerified = await request("/__test/mark-email-verified", {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-classbridge-test-control": controlToken },
-    body: JSON.stringify({ email: inviteeEmail })
+  // Complete the invitee's verification through the actual captured email
+  // link before attempting invitation acceptance.
+  const inviteeVerificationEmail = await capturedEmail("verification", inviteeEmail);
+  const inviteeVerificationUrl = new URL(inviteeVerificationEmail.url);
+  const inviteeVerificationResponse = await fetch(
+    `${baseUrl}${inviteeVerificationUrl.pathname}${inviteeVerificationUrl.search}`,
+    { redirect: "manual", headers: { origin } }
+  );
+  assert.ok([302, 303].includes(inviteeVerificationResponse.status),
+    `invitee verification link should redirect, received HTTP ${inviteeVerificationResponse.status}`);
+  const inviteeVerificationLocation = inviteeVerificationResponse.headers.get("location") || "";
+  assert.ok(inviteeVerificationLocation);
+  assert.equal(new URL(inviteeVerificationLocation, origin).origin, origin);
+
+  const verifiedInviteeSessionResponse = await request("/api/auth/get-session", {
+    headers: { cookie: inviteeCookie }
   });
-  await assertStatus(markVerified, 200);
-  assert.equal((await markVerified.json()).changed, 1);
+  await assertStatus(verifiedInviteeSessionResponse, 200);
+  const verifiedInviteeSession = await verifiedInviteeSessionResponse.json();
+  assert.equal(verifiedInviteeSession.user.email, inviteeEmail);
+  assert.equal(verifiedInviteeSession.user.emailVerified, true,
+    "invitation acceptance fixture must be verified through the actual email link");
 
   const auditFault = async (action) => {
     const response = await request("/__test/invitation-audit-fault", {

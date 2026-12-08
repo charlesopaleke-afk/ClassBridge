@@ -88,17 +88,6 @@ export default {
       }
     }
 
-    if (url.pathname === "/__test/mark-email-verified") {
-      if (request.method !== "POST" || !authorized(request, env)) return json({ error: "not_found" }, 404);
-      const body = await request.json().catch(() => ({}));
-      if (typeof body.email !== "string" || !body.email || body.email.length > 254) {
-        return json({ error: "invalid_email" }, 400);
-      }
-      const result = await env.DB.prepare("UPDATE user SET emailVerified = 1 WHERE email = ?")
-        .bind(body.email).run();
-      return json({ status: "verified_for_test", changed: Number(result?.meta?.changes || 0) });
-    }
-
     if (url.pathname === "/__test/seed-invitation") {
       if (request.method !== "POST" || !authorized(request, env)) return json({ error: "not_found" }, 404);
       const body = await request.json().catch(() => ({}));
