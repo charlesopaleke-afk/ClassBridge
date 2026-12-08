@@ -1,4 +1,5 @@
 {
+  "id": "/",
   "name": "ClassBridge School Portal",
   "short_name": "ClassBridge",
   "description": "School management and academic reporting for Nigerian schools.",
@@ -6,5 +7,12 @@
   "display": "standalone",
   "background_color": "#f6f8f6",
   "theme_color": "#123d32",
-  "icons": []
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
 }
