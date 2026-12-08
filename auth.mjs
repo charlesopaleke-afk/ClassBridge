@@ -1,5 +1,4 @@
 import { betterAuth } from "better-auth";
-import { createAuthMiddleware } from "better-auth/api";
 
 function requireHttpsOrigin(value, label) {
   if (typeof value !== "string" || value.length === 0) {
