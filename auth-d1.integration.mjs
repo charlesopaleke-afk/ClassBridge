@@ -383,6 +383,80 @@ try {
   assert.equal(afterLogout.status, 200);
   assert.equal(await afterLogout.json(), null, "signed-out session must no longer authenticate");
 
+  // Exercise invitation acceptance through a real Better Auth session and
+  // the actual Worker env.DB.batch binding in isolated local D1.
+  const inviteeEmail = `invited-user-${Date.now()}@example.invalid`;
+  const inviteeSignup = await request("/api/auth/sign-up/email", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Invitation Integration User", email: inviteeEmail, password: testPassword })
+  });
+  await assertStatus(inviteeSignup, 200);
+  const inviteePayload = await inviteeSignup.json();
+  const inviteeCookie = inviteeSignup.headers.getSetCookie().map((value) => value.split(";")[0]).join("; ");
+
+  const markVerified = await request("/__test/mark-email-verified", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-classbridge-test-control": controlToken },
+    body: JSON.stringify({ email: inviteeEmail })
+  });
+  await assertStatus(markVerified, 200);
+  assert.equal((await markVerified.json()).changed, 1);
+
+  const invitationToken = "I".repeat(43);
+  const invitationSeed = await request("/__test/seed-invitation", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-classbridge-test-control": controlToken },
+    body: JSON.stringify({
+      schoolId: "school-invitation-worker",
+      schoolSlug: "school-invitation-worker",
+      inviteeProfileId: "profile-invitation-worker",
+      adminProfileId: "profile-invitation-admin",
+      inviteeEmail,
+      token: invitationToken
+    })
+  });
+  await assertStatus(invitationSeed, 200);
+  const seededInvitation = await invitationSeed.json();
+
+  async function acceptInvitation() {
+    return request("/__test/accept-invitation", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-classbridge-test-control": controlToken,
+        cookie: inviteeCookie
+      },
+      body: JSON.stringify({ token: invitationToken })
+    });
+  }
+
+  const invitationAttempts = await Promise.all([acceptInvitation(), acceptInvitation()]);
+  const successfulAcceptances = invitationAttempts.filter((response) => response.status === 200);
+  assert.equal(successfulAcceptances.length, 1,
+    `exactly one Worker-bound D1 invitation acceptance should win; received ${invitationAttempts.map((response) => response.status).join(", ")}`);
+  const invitationStateResponse = await request("/__test/invitation-state?invitationId=" + encodeURIComponent(seededInvitation.invitationId), {
+    headers: { "x-classbridge-test-control": controlToken }
+  });
+  await assertStatus(invitationStateResponse, 200);
+  const invitationState = await invitationStateResponse.json();
+  assert.equal(invitationState.invitation_status, "accepted");
+  assert.equal(invitationState.membership_status, "active");
+  assert.equal(invitationState.auth_user_id, inviteePayload.user.id);
+  assert.equal(invitationState.profile_id, "profile-invitation-worker");
+  assert.equal(Number(invitationState.audit_count), 1);
+  assert.equal(Number(invitationState.claim_count), 1);
+
+  const reusedInvitation = await acceptInvitation();
+  await assertStatus(reusedInvitation, 400);
+  const stateAfterReuseResponse = await request("/__test/invitation-state?invitationId=" + encodeURIComponent(seededInvitation.invitationId), {
+    headers: { "x-classbridge-test-control": controlToken }
+  });
+  await assertStatus(stateAfterReuseResponse, 200);
+  const stateAfterReuse = await stateAfterReuseResponse.json();
+  assert.equal(Number(stateAfterReuse.audit_count), 1);
+  assert.equal(Number(stateAfterReuse.claim_count), 1);
+
   const resetRequest = await request("/api/auth/request-password-reset", {
     method: "POST",
     headers: { "content-type": "application/json" },
