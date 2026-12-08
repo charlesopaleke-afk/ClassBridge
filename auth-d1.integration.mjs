@@ -432,6 +432,14 @@ try {
   await assertStatus(adminSchoolUpdate, 200);
   const updatedAdminSchool = await adminSchoolUpdate.json();
   assert.equal(updatedAdminSchool.school.name, "Admin Context School Updated");
+  const schoolApiAuditResponse = await request("/__test/school-api-audit?schoolId=school-context-admin", {
+    headers: { "x-classbridge-test-control": controlToken }
+  });
+  await assertStatus(schoolApiAuditResponse, 200);
+  const schoolApiAudit = await schoolApiAuditResponse.json();
+  assert.equal(schoolApiAudit.audit_count, 1);
+  assert.equal(schoolApiAudit.events[0].action, "school.updated");
+  assert.deepEqual(JSON.parse(schoolApiAudit.events[0].metadata_json).fields, ["contact_email", "name"]);
   const teacherSchoolUpdate = await schoolApi("/" + contextSchoolId, {
     method: "PATCH",
     body: { name: "Should Not Update" },
@@ -449,6 +457,7 @@ try {
     suspendedSchoolStatus: suspendedSchoolApi.status,
     missingSessionStatus: noSessionSchoolApi.status,
     adminUpdateStatus: adminSchoolUpdate.status,
+    auditEventCount: schoolApiAudit.audit_count,
     teacherUpdateStatus: teacherSchoolUpdate.status
   };
 
