@@ -152,8 +152,9 @@ test("authentication rejects blank Resend credentials without exposing configura
   };
   const response = await worker.fetch(request("/api/auth/sign-up/email", "POST"), env);
   assert.equal(response.status, 503);
-  assert.deepEqual(await response.json(), { error: "authentication_not_configured" });
-  assert.equal(JSON.stringify(await response.clone().json()).includes("RESEND"), false);
+  const body = await response.json();
+  assert.deepEqual(body, { error: "authentication_not_configured" });
+  assert.equal(JSON.stringify(body).includes("RESEND"), false);
 });
 
 test("auth route prefix is matched exactly and does not capture adjacent paths", async () => {
