@@ -15,8 +15,8 @@ function json(body, status = 200) {
 function pagination(url) {
   const rawLimit = url.searchParams.get("limit");
   const rawOffset = url.searchParams.get("offset");
-  if (rawLimit !== null && !/^\\d+$/.test(rawLimit)) return null;
-  if (rawOffset !== null && !/^\\d+$/.test(rawOffset)) return null;
+  if (rawLimit !== null && !/^\d+$/.test(rawLimit)) return null;
+  if (rawOffset !== null && !/^\d+$/.test(rawOffset)) return null;
   const requestedLimit = rawLimit === null ? DEFAULT_LIMIT : Number(rawLimit);
   const offset = rawOffset === null ? 0 : Number(rawOffset);
   if (!Number.isSafeInteger(requestedLimit) || requestedLimit < 1 ||
