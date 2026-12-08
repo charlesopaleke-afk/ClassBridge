@@ -30,6 +30,8 @@ test("all planned MVP areas have a navigation entry and safe preview state", () 
   assert.match(html, /data-page="students"/);
   assert.match(js, /function renderStudents\(\)/);
   assert.match(html, /Demo workspace/);
+  assert.match(html, /id="dashboardDate"/);
+  assert.doesNotMatch(html, /SATURDAY, 5 DECEMBER 2026/);
   assert.match(js, /No student or staff records are stored or changed/);
 });
 
@@ -37,7 +39,10 @@ test("PWA manifest and service worker use a versioned local app-shell cache", ()
   const parsed = JSON.parse(manifest);
   assert.equal(parsed.name, "ClassBridge School Portal");
   assert.equal(parsed.display, "standalone");
-  assert.match(worker, /classbridge-shell-v2/);
+  assert.equal(parsed.icons.length, 1);
+  assert.equal(parsed.icons[0].src, "/icon.svg");
+  assert.match(worker, /classbridge-shell-v3/);
+  assert.match(worker, /icon\.svg/);
   assert.match(worker, /APP_SHELL/);
   assert.match(worker, /report-card-engine\.mjs/);
 });
