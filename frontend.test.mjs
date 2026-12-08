@@ -2,13 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [html, css, js, manifest, worker, icon] = await Promise.all([
+const [html, css, js, manifest, worker, icon, authPortal, pagesWorker] = await Promise.all([
   readFile(new URL("./index.html", import.meta.url), "utf8"),
   readFile(new URL("./app.css", import.meta.url), "utf8"),
   readFile(new URL("./app.js", import.meta.url), "utf8"),
   readFile(new URL("./manifest.webmanifest", import.meta.url), "utf8"),
   readFile(new URL("./sw.js", import.meta.url), "utf8"),
-  readFile(new URL("./icon.svg", import.meta.url), "utf8")
+  readFile(new URL("./icon.svg", import.meta.url), "utf8"),
+  readFile(new URL("./auth-portal.mjs", import.meta.url), "utf8"),
+  readFile(new URL("./_worker.js", import.meta.url), "utf8")
 ]);
 
 test("portal shell exposes accessible navigation and a live content region", () => {
@@ -42,10 +44,23 @@ test("PWA manifest and service worker use a versioned local app-shell cache", ()
   assert.equal(parsed.display, "standalone");
   assert.equal(parsed.icons.length, 1);
   assert.equal(parsed.icons[0].src, "/icon.svg");
-  assert.match(worker, /classbridge-shell-v3/);
+  assert.match(worker, /classbridge-shell-v4/);
   assert.match(worker, /icon\.svg/);
   assert.match(icon, /<svg[\s>]/);
   assert.match(icon, /viewBox="0 0 512 512"/);
   assert.match(worker, /APP_SHELL/);
   assert.match(worker, /report-card-engine\.mjs/);
+});
+
+
+test("authenticated preview portal uses same-origin API routes and keeps API responses out of PWA cache", () => {
+  assert.match(html, /src="\\/auth-portal\\.mjs"/);
+  assert.match(authPortal, /credentials: "same-origin"/);
+  assert.match(authPortal, /\\/api\\/me\\/schools/);
+  assert.match(authPortal, /\\/api\\/auth\\/sign-in\\/email/);
+  assert.match(authPortal, /\\/api\\/auth\\/sign-up\\/email/);
+  assert.match(authPortal, /\\/api\\/schools\\//);
+  assert.match(worker, /url\\.pathname === "\\/api" \\|\\| url\\.pathname\\.startsWith("\\/api\\/")/);
+  assert.match(pagesWorker, /classbridge-api\\.charlesopaleke\\.workers\\.dev/);
+  assert.match(pagesWorker, /env\\.ASSETS\\.fetch/);
 });
