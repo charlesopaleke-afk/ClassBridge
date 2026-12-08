@@ -71,16 +71,29 @@ export default {
       }
       const now = new Date().toISOString();
       try {
-        await env.DB.batch([
+        const statements = [
           env.DB.prepare("INSERT INTO schools (id, name, slug, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
-            .bind(body.schoolId, body.schoolName, body.schoolSlug, body.schoolStatus, now, now),
-          env.DB.prepare("INSERT INTO profiles (id, display_name, email, created_at, updated_at) VALUES (?, ?, ?, ?, ?)")
-            .bind(body.profileId, "Integration Test Profile", body.email, now, now),
+            .bind(body.schoolId, body.schoolName, body.schoolSlug, body.schoolStatus, now, now)
+        ];
+        const existingProfile = await env.DB.prepare("SELECT id FROM profiles WHERE id = ?").bind(body.profileId).first();
+        if (!existingProfile) {
+          statements.push(
+            env.DB.prepare("INSERT INTO profiles (id, display_name, email, created_at, updated_at) VALUES (?, ?, ?, ?, ?)")
+              .bind(body.profileId, "Integration Test Profile", body.email, now, now)
+          );
+        }
+        statements.push(
           env.DB.prepare("INSERT INTO school_memberships (id, school_id, profile_id, role, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-            .bind(body.membershipId, body.schoolId, body.profileId, body.role, body.membershipStatus, now, now),
-          env.DB.prepare("INSERT INTO auth_identity_links (id, auth_user_id, profile_id, created_at) VALUES (?, ?, ?, ?)")
-            .bind("link-" + body.schoolId, body.authUserId, body.profileId, now)
-        ]);
+            .bind(body.membershipId, body.schoolId, body.profileId, body.role, body.membershipStatus, now, now)
+        );
+        const existingLink = await env.DB.prepare("SELECT id FROM auth_identity_links WHERE auth_user_id = ?").bind(body.authUserId).first();
+        if (!existingLink) {
+          statements.push(
+            env.DB.prepare("INSERT INTO auth_identity_links (id, auth_user_id, profile_id, created_at) VALUES (?, ?, ?, ?)")
+              .bind("link-" + body.authUserId, body.authUserId, body.profileId, now)
+          );
+        }
+        await env.DB.batch(statements);
         return json({ status: "seeded" });
       } catch (error) {
         return json({ error: "school_context_seed_failed", message: error instanceof Error ? error.message : "unknown" }, 500);
