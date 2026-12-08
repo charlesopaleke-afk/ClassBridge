@@ -20,7 +20,7 @@ async function runLocalAppMigrations() {
     "--local",
     "--config", "wrangler.auth-test.toml",
     "--persist-to", persistPath,
-    "--yes"
+    "--force"
   ], { stdio: "inherit", windowsHide: true });
   await new Promise((resolve, reject) => {
     migration.once("error", reject);
