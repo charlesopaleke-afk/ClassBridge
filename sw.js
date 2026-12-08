@@ -1,4 +1,4 @@
-const CACHE_NAME = "classbridge-shell-v4";
+const CACHE_NAME = "classbridge-shell-v5";
 const APP_SHELL = ["/", "/index.html", "/app.css", "/app.js", "/auth-portal.mjs", "/report-card-engine.mjs", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", event => {
