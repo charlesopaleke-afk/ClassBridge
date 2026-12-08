@@ -130,6 +130,20 @@ export default {
       }
     }
 
+    if (url.pathname === "/__test/invitation-audit-fault") {
+      if (request.method !== "POST" || !authorized(request, env)) return json({ error: "not_found" }, 404);
+      const body = await request.json().catch(() => ({}));
+      if (!["install", "remove"].includes(body.action)) return json({ error: "invalid_action" }, 400);
+      if (body.action === "install") {
+        await env.DB.prepare(
+          "CREATE TRIGGER IF NOT EXISTS __test_fail_invitation_audit BEFORE INSERT ON audit_logs WHEN NEW.action = 'membership.invitation_accepted' BEGIN SELECT RAISE(ABORT, 'injected invitation audit failure'); END"
+        ).run();
+      } else {
+        await env.DB.prepare("DROP TRIGGER IF EXISTS __test_fail_invitation_audit").run();
+      }
+      return json({ status: body.action + "ed" });
+    }
+
     if (url.pathname === "/__test/accept-invitation") {
       if (request.method !== "POST" || !authorized(request, env)) return json({ error: "not_found" }, 404);
       const body = await request.json().catch(() => ({}));
