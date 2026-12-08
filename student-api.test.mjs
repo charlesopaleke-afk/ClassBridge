@@ -25,7 +25,7 @@ function setup({ role = "school_admin", member = membership, failBatch = false, 
               if (sql.includes("auth_identity_links")) return member;
               if (sql.includes("FROM classes c")) return { id: "class-a" };
               if (sql.includes("SELECT id FROM students")) return { id: "student-a" };
-              if (sql.includes("SELECT st.id, st.admission_number")) return student;
+              if (sql.includes("SELECT st.id, st.admission_number") || sql.includes("SELECT id, admission_number")) return student;
               if (sql.includes("SELECT academic_session_id, class_id")) {
                 return { academic_session_id: "session-a", class_id: "class-a", class_arm_id: "arm-a" };
               }
@@ -157,7 +157,7 @@ test("student APIs reject malformed payloads and cap request bodies", async () =
   const ctx = setup();
   const tooLarge = new Request("https://classbridge.example.com/api/schools/school-a/students", {
     method: "POST",
-    headers: { "content-type": "application/json", "content-length": "20000" },
+    headers: { "content-type": "application/json", "content-length": "20000", origin: "https://classbridge.example.com", cookie: "session=test" },
     body: JSON.stringify({ admissionNumber: "1", firstName: "A", lastName: "B" })
   });
   const response = await handleStudentApiRequest({ request: tooLarge, env: ctx.env, auth: ctx.auth });
