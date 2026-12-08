@@ -55,7 +55,8 @@ export function createClassBridgeAuth(env, {
   sendResetPassword,
   sendVerificationOnSignUp = false,
   emailVerificationExpiresIn = 60 * 60,
-  resetPasswordTokenExpiresIn = 60 * 60
+  resetPasswordTokenExpiresIn = 60 * 60,
+  captureGeneratedId
 } = {}) {
   if (
     !env?.DB ||
@@ -125,7 +126,44 @@ export function createClassBridgeAuth(env, {
         httpOnly: true,
         secure: true,
         sameSite: "lax"
-      }
+      },
+      ...(captureGeneratedId ? {
+        database: {
+          generateId: ({ model }) => {
+            const id = crypto.randomUUID();
+            captureGeneratedId(model, id);
+            return id;
+          }
+        }
+      } : {})
     }
   });
+}
+
+/**
+ * Handle one Better Auth request with request-scoped signup compensation.
+ * The generated user ID is captured only for this signup request, so a
+ * concurrent duplicate signup cannot delete another request's identity.
+ */
+export async function handleClassBridgeAuthRequest(env, request, options = {}) {
+  const url = new URL(request.url);
+  let createdUserId = null;
+  const isEmailSignup = url.pathname === "/api/auth/sign-up/email";
+  const auth = createClassBridgeAuth(env, {
+    ...options,
+    captureGeneratedId: (model, id) => {
+      if (isEmailSignup && model === "user") createdUserId = id;
+    }
+  });
+
+  const response = await auth.handler(request);
+  if (isEmailSignup && response.status >= 400 && createdUserId) {
+    try {
+      await env.DB.prepare("DELETE FROM user WHERE id = ?").bind(createdUserId).run();
+    } catch {
+      // Preserve the original auth error; never log identity or credentials.
+      console.error("ClassBridge failed to compensate an incomplete signup.");
+    }
+  }
+  return response;
 }

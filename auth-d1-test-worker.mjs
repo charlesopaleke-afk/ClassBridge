@@ -1,5 +1,5 @@
 import { getMigrations } from "better-auth/db/migration";
-import { createClassBridgeAuth } from "./auth.mjs";
+import { createClassBridgeAuth, handleClassBridgeAuthRequest } from "./auth.mjs";
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -18,14 +18,15 @@ export default {
         "INSERT INTO __test_email_outbox (kind, email, url, token, createdAt) VALUES (?, ?, ?, ?, ?)"
       ).bind(kind, user.email, url, token, new Date().toISOString()).run();
     };
-    const auth = createClassBridgeAuth(env, {
+    const authOptions = {
       emailAndPasswordEnabled: true,
       sendVerificationEmail: captureEmail("verification"),
       sendResetPassword: captureEmail("reset"),
       sendVerificationOnSignUp: true,
       emailVerificationExpiresIn: 2,
       resetPasswordTokenExpiresIn: 10
-    });
+    };
+    const auth = createClassBridgeAuth(env, authOptions);
 
     // This Worker is used only by the local integration test. These control
     // endpoints are not present in worker.js or the production Wrangler config.
@@ -133,25 +134,6 @@ export default {
       });
     }
 
-    if (url.pathname === "/__test/cleanup-incomplete-signup") {
-      if (request.method !== "POST" || !authorized(request, env)) return json({ error: "not_found" }, 404);
-      const body = await request.json().catch(() => ({}));
-      const email = body.email;
-      if (typeof email !== "string" || !email || email.length > 254) {
-        return json({ error: "invalid_email" }, 400);
-      }
-      const user = await env.DB.prepare("SELECT id FROM user WHERE email = ?").bind(email).first();
-      if (!user) return json({ status: "already_absent" });
-      const sessions = await env.DB.prepare("SELECT COUNT(*) AS count FROM session WHERE userId = ?").bind(user.id).first();
-      if (Number(sessions?.count || 0) > 0) {
-        return json({ error: "user_has_sessions" }, 409);
-      }
-      // Test-only compensation in the isolated D1 harness. Never expose this
-      // destructive helper in the production Worker or use it as a live cleanup policy.
-      await env.DB.prepare("DELETE FROM user WHERE id = ?").bind(user.id).run();
-      return json({ status: "incomplete_signup_removed" });
-    }
-
     if (url.pathname === "/__test/expire-session") {
       if (request.method !== "POST" || !authorized(request, env)) return json({ error: "not_found" }, 404);
       const body = await request.json().catch(() => ({}));
@@ -177,7 +159,7 @@ export default {
       return captured ? json(captured) : json({ error: "not_found" }, 404);
     }
 
-    if (url.pathname.startsWith("/api/auth/")) return auth.handler(request);
+    if (url.pathname.startsWith("/api/auth/")) return handleClassBridgeAuthRequest(env, request, authOptions);
     if (url.pathname === "/__test/health") return json({ status: "ok" });
     return json({ error: "not_found" }, 404);
   }

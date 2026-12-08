@@ -155,34 +155,8 @@ try {
     await setInsertFault(table, "remove");
 
     const stateAfterFailure = await authState(failedEmail);
-    const expectedPartialState = table === "account"
-      ? { userCount: 1, accountCount: 0, sessionCount: 0 }
-      : { userCount: 1, accountCount: 1, sessionCount: 0 };
-    assert.deepEqual(stateAfterFailure, expectedPartialState,
-      `failed ${table} insert must expose its actual partial-registration state`);
-
-    // Better Auth does not automatically roll back the earlier user/account
-    // writes for this injected failure. A retry must not be described as safe
-    // until the incomplete identity has been explicitly compensated.
-    const retryBeforeCleanup = await request("/api/auth/sign-up/email", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: "Fault Recovery User", email: failedEmail, password: testPassword })
-    });
-    assert.notEqual(retryBeforeCleanup.status, 200,
-      "retrying an incomplete registration without compensation must not be treated as successful");
-
-    const cleanupResponse = await request("/__test/cleanup-incomplete-signup", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-classbridge-test-control": controlToken
-      },
-      body: JSON.stringify({ email: failedEmail })
-    });
-    await assertStatus(cleanupResponse, 200);
-    assert.equal((await authState(failedEmail)).userCount, 0,
-      "test-only compensation must remove the incomplete identity before retry");
+    assert.deepEqual(stateAfterFailure, { userCount: 0, accountCount: 0, sessionCount: 0 },
+      `failed ${table} insert must trigger compensation of this request's incomplete identity`);
 
     const retrySignup = await request("/api/auth/sign-up/email", {
       method: "POST",
@@ -194,13 +168,31 @@ try {
     failureRecovery[table] = {
       firstAttemptStatus: failedSignup.status,
       stateAfterFailure,
-      retryBeforeCleanupStatus: retryBeforeCleanup.status,
-      retryAfterCleanupStatus: retrySignup.status,
-      stateAfterCleanupRetry: retryState,
-      recovery: "requires explicit compensation; not an automatic Better Auth rollback"
+      retryAfterCompensationStatus: retrySignup.status,
+      stateAfterRetry: retryState,
+      recovery: "request-scoped compensation removed partial rows; retry succeeded"
     };
     assert.deepEqual(retryState, { userCount: 1, accountCount: 1, sessionCount: 1 });
   }
+
+  // Two concurrent signups for the same address must never let the losing
+  // request's compensation delete the winning request's identity.
+  const concurrentEmail = `auth-d1-concurrent-${Date.now()}@example.invalid`;
+  const concurrentAttempts = await Promise.all([1, 2].map(() => request("/api/auth/sign-up/email", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Concurrent Signup User", email: concurrentEmail, password: testPassword })
+  })));
+  const successfulConcurrentAttempts = concurrentAttempts.filter((response) => response.status === 200);
+  assert.equal(successfulConcurrentAttempts.length, 1,
+    `exactly one concurrent signup should win; received ${concurrentAttempts.map((response) => response.status).join(", ")}`);
+  const concurrentState = await authState(concurrentEmail);
+  assert.deepEqual(concurrentState, { userCount: 1, accountCount: 1, sessionCount: 1 },
+    "losing concurrent signup compensation must not delete the winning identity");
+  failureRecovery.concurrentDuplicate = {
+    statuses: concurrentAttempts.map((response) => response.status),
+    finalState: concurrentState
+  };
 
   const email = `auth-d1-${Date.now()}@example.invalid`;
   const signupResponse = await request("/api/auth/sign-up/email", {
