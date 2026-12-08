@@ -55,7 +55,7 @@ export default {
         return json({ error: "invalid_migration_sql" }, 400);
       }
       try {
-        const executableSql = body.sql.replace(/^\\s*--.*$/gm, "").trim();
+        const executableSql = body.sql.replace(/^\s*--.*$/gm, "").trim();
         await env.DB.exec(executableSql);
         return json({ status: "applied" });
       } catch (error) {
