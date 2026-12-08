@@ -118,6 +118,9 @@ export function createClassBridgeAuth(env, {
       updateAge: 60 * 60 * 24
     },
     advanced: {
+      // Keep Better Auth's origin and CSRF protections explicitly enabled.
+      disableCSRFCheck: false,
+      disableOriginCheck: false,
       ipAddress: {
         ipAddressHeaders: ["cf-connecting-ip"]
       },
