@@ -413,7 +413,7 @@ try {
   const adminSchoolUpdate = await schoolApi("/school-context-admin", {
     method: "PATCH",
     body: { name: "Admin Context School Updated", contactEmail: "ADMIN@EXAMPLE.COM" },
-    origin: new URL(env.BETTER_AUTH_URL).origin
+    origin: origin
   });
   await assertStatus(adminSchoolUpdate, 200);
   const updatedAdminSchool = await adminSchoolUpdate.json();
@@ -421,7 +421,7 @@ try {
   const teacherSchoolUpdate = await schoolApi("/" + contextSchoolId, {
     method: "PATCH",
     body: { name: "Should Not Update" },
-    origin: new URL(env.BETTER_AUTH_URL).origin
+    origin: origin
   });
   await assertStatus(teacherSchoolUpdate, 403);
 
