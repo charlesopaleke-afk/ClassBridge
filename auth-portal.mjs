@@ -140,6 +140,51 @@ function renderAuth(mode = "signin", notice = "") {
   authForm(mode, notice);
 }
 
+function renderResetPassword(token) {
+  showPage(portalShell(`
+    <div class="auth-intro">
+      <p class="auth-eyebrow">ACCOUNT SECURITY</p>
+      <h1>Choose a new password</h1>
+      <p>Use a strong password you have not used on another website.</p>
+    </div>
+    <form id="resetForm" class="auth-form">
+      <label>New password<input name="newPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>
+      <label>Confirm new password<input name="confirmPassword" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>
+      <p class="auth-message" data-auth-message role="alert" hidden></p>
+      <button class="auth-submit" type="submit">Reset password</button>
+    </form>
+  `));
+  document.getElementById("resetForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const password = String(form.get("newPassword") || "");
+    const confirmation = String(form.get("confirmPassword") || "");
+    if (password !== confirmation) {
+      message("The passwords do not match.");
+      return;
+    }
+    const button = event.currentTarget.querySelector(".auth-submit");
+    button.disabled = true;
+    try {
+      const result = await api("/api/auth/reset-password", {
+        method: "POST",
+        body: { token, newPassword: password }
+      });
+      if (!result.response.ok) {
+        message(result.response.status === 400 || result.response.status === 401
+          ? "This reset link is invalid or has expired. Request a new one."
+          : authError(result.body, result.response.status));
+        return;
+      }
+      renderAuth("signin", "Your password has been reset. Sign in with your new password.");
+    } catch {
+      message("We could not reach ClassBridge. Please try again.");
+    } finally {
+      if (document.body.contains(button)) button.disabled = false;
+    }
+  });
+}
+
 function renderUnavailable(text) {
   showPage(portalShell(`
     <div class="auth-intro">
@@ -296,9 +341,14 @@ async function loadStudents(schoolId, school) {
 }
 
 async function initialize() {
-  const isReset = location.search.includes("reset-password") || location.hash.includes("reset-password");
-  if (isReset) {
-    renderUnavailable("Password-reset link handling will be completed with the verified email callback flow.");
+  const params = new URLSearchParams(location.search);
+  const resetToken = params.get("token");
+  if (resetToken) {
+    renderResetPassword(resetToken);
+    return;
+  }
+  if (params.has("error")) {
+    renderAuth("signin", "That email link could not be verified. It may have expired; request a new link.");
     return;
   }
   try {
