@@ -39,5 +39,5 @@ test("PWA manifest and service worker use a versioned local app-shell cache", ()
   assert.equal(parsed.display, "standalone");
   assert.match(worker, /classbridge-shell-v2/);
   assert.match(worker, /APP_SHELL/);
-  assert.match(worker, /report-card-engine\\.mjs/);
+  assert.match(worker, /report-card-engine\.mjs/);
 });
