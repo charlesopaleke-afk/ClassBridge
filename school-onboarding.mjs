@@ -1,5 +1,5 @@
 const MAX_BODY_FIELDS = new Set(["name", "slug", "address", "contactEmail", "contactPhone"]);
-const EMAIL_PATTERN = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 function cleanText(value, maxLength) {
