@@ -11,6 +11,8 @@ const publicFiles = [
   "index.html",
   "app.css",
   "app.js",
+  "auth-portal.mjs",
+  "_worker.js",
   "report-card-engine.mjs",
   "manifest.webmanifest",
   "icon.svg",
