@@ -324,6 +324,13 @@ try {
     membershipId: "membership-context-active"
   });
   await seedSchoolContext({
+    schoolId: "school-context-admin",
+    schoolName: "Admin Context School",
+    schoolSlug: "admin-context-school",
+    membershipId: "membership-context-admin",
+    role: "school_admin"
+  });
+  await seedSchoolContext({
     schoolId: "school-context-suspended",
     schoolName: "Suspended Context School",
     schoolSlug: "suspended-context-school",
@@ -367,6 +374,68 @@ try {
 
   const noSessionContext = await schoolContext(contextSchoolId, "");
   await assertStatus(noSessionContext, 401);
+
+  // Exercise the protected Worker API handlers against the same isolated D1.
+  const schoolApi = async (path, { method = "GET", body, cookie = cookieHeader, origin } = {}) => request("/__test/school-api" + path, {
+    method,
+    headers: {
+      "x-classbridge-test-control": controlToken,
+      ...(cookie ? { cookie } : {}),
+      ...(body !== undefined ? { "content-type": "application/json" } : {}),
+      ...(origin ? { origin } : {})
+    },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {})
+  });
+  const activeSchoolApiContext = await schoolApi("/" + contextSchoolId + "/context");
+  await assertStatus(activeSchoolApiContext, 200);
+  const activeSchoolApiContextBody = await activeSchoolApiContext.json();
+  assert.equal(activeSchoolApiContextBody.role, "teacher");
+  assert.equal(activeSchoolApiContextBody.schoolId, contextSchoolId);
+
+  const activeSchoolRead = await schoolApi("/" + contextSchoolId);
+  await assertStatus(activeSchoolRead, 200);
+  assert.equal((await activeSchoolRead.json()).school.slug, "active-context-school");
+
+  const schoolAdminMembershipList = await schoolApi("/school-context-admin/memberships");
+  await assertStatus(schoolAdminMembershipList, 200);
+  assert.ok((await schoolAdminMembershipList.json()).memberships.length >= 1);
+
+  const teacherMembershipList = await schoolApi("/" + contextSchoolId + "/memberships");
+  await assertStatus(teacherMembershipList, 403);
+
+  const crossSchoolApi = await schoolApi("/school-not-linked/context");
+  await assertStatus(crossSchoolApi, 403);
+  const suspendedSchoolApi = await schoolApi("/school-context-suspended");
+  await assertStatus(suspendedSchoolApi, 403);
+  const noSessionSchoolApi = await schoolApi("/" + contextSchoolId, { cookie: "" });
+  await assertStatus(noSessionSchoolApi, 401);
+
+  const adminSchoolUpdate = await schoolApi("/school-context-admin", {
+    method: "PATCH",
+    body: { name: "Admin Context School Updated", contactEmail: "ADMIN@EXAMPLE.COM" },
+    origin: new URL(env.BETTER_AUTH_URL).origin
+  });
+  await assertStatus(adminSchoolUpdate, 200);
+  const updatedAdminSchool = await adminSchoolUpdate.json();
+  assert.equal(updatedAdminSchool.school.name, "Admin Context School Updated");
+  const teacherSchoolUpdate = await schoolApi("/" + contextSchoolId, {
+    method: "PATCH",
+    body: { name: "Should Not Update" },
+    origin: new URL(env.BETTER_AUTH_URL).origin
+  });
+  await assertStatus(teacherSchoolUpdate, 403);
+
+  const schoolApiEvidence = {
+    activeContextStatus: activeSchoolApiContext.status,
+    schoolReadStatus: activeSchoolRead.status,
+    adminMembershipListStatus: schoolAdminMembershipList.status,
+    teacherMembershipListStatus: teacherMembershipList.status,
+    crossSchoolStatus: crossSchoolApi.status,
+    suspendedSchoolStatus: suspendedSchoolApi.status,
+    missingSessionStatus: noSessionSchoolApi.status,
+    adminUpdateStatus: adminSchoolUpdate.status,
+    teacherUpdateStatus: teacherSchoolUpdate.status
+  };
 
   const expireResponse = await request("/__test/expire-session", {
     method: "POST",
@@ -718,6 +787,7 @@ try {
     operationFailureRecovery: failureRecovery,
     invitationAcceptance: invitationAcceptanceEvidence,
     schoolOnboarding: schoolOnboardingEvidence,
+    schoolApi: schoolApiEvidence,
     target: "Wrangler local D1 only; no remote D1 access"
   }, null, 2) + "\n");
 } catch (error) {
