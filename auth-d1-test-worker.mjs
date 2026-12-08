@@ -63,7 +63,7 @@ export default {
 
     if (url.pathname === "/__test/student-api" || url.pathname.startsWith("/__test/student-api/")) {
       if (!authorized(request, env)) return json({ error: "not_found" }, 404);
-      const apiPath = url.pathname.slice("/__test/student-api".length) || "/";
+      const apiPath = "/api" + (url.pathname.slice("/__test/student-api".length) || "/");
       const apiRequest = new Request(new URL(apiPath + url.search, request.url), request);
       const response = await handleStudentApiRequest({ request: apiRequest, env, auth });
       return response || json({ error: "not_found" }, 404);
