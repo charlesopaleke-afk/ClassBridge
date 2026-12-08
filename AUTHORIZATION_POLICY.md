@@ -61,3 +61,14 @@ The initial defaults separate teacher entry, leadership review/approval and admi
 - `result-workflow.mjs` loads active memberships from D1 for the authenticated profile, checks score-entry permission and teacher assignment scope, validates enrolled learners and template components, and commits a bounded score batch with result-event and audit-log records in one D1 batch.
 - The service is deliberately not exposed by `worker.js`: production Worker wiring, resource-scope integration, audit writes for protected request routes, pilot policy approval and the third independently verified backup remain release gates.
 - Teacher assignment and parent/student data-scope helpers have dependency-free unit coverage, but must be loaded from D1 and exercised end-to-end before protected routes are enabled.
+
+
+## School API route milestone
+
+- `school-api.mjs` now implements authenticated school context, school read, membership directory read, and school settings update handlers.
+- Every route resolves the Better Auth session to an application profile through `auth_identity_links`, then loads an active membership for the exact school ID from D1.
+- School updates require the new `school:manage` permission, assigned only to `school_admin`; membership directory reads require `memberships:read`.
+- School settings updates accept only name, address, contact email and contact phone. The route rejects authority fields, status/slug changes, untrusted origins, non-JSON bodies, malformed values and bodies over 16 KiB.
+- Update and audit statements are submitted as one D1 batch; audit metadata records changed field names, not submitted values.
+- Production Worker routing remains fail-closed behind the existing independent auth and email-delivery switches. Those switches remain off until an explicit release decision and environment review.
+- This milestone does not enable student, staff, academic, attendance, score or result APIs. Those require their own resource-specific authorization and tenant-isolation tests.
