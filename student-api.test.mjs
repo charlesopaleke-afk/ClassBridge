@@ -163,7 +163,7 @@ test("student APIs reject malformed payloads and cap request bodies", async () =
   const response = await handleStudentApiRequest({ request: tooLarge, env: ctx.env, auth: ctx.auth });
   assert.equal(response.status, 413);
   const noJson = await handleStudentApiRequest({
-    request: new Request("https://classbridge.example.com/api/schools/school-a/students", { method: "POST", body: "name=A" }),
+    request: new Request("https://classbridge.example.com/api/schools/school-a/students", { method: "POST", headers: { origin: "https://classbridge.example.com", cookie: "session=test" }, body: "name=A" }),
     env: ctx.env, auth: ctx.auth
   });
   assert.equal(noJson.status, 415);
