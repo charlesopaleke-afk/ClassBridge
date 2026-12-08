@@ -1,5 +1,5 @@
 import { getMigrations } from "better-auth/db/migration";
-import { createClassBridgeAuth } from "./auth.mjs";
+import { createClassBridgeAuth, handleClassBridgeAuthRequest } from "./auth.mjs";
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -18,14 +18,15 @@ export default {
         "INSERT INTO __test_email_outbox (kind, email, url, token, createdAt) VALUES (?, ?, ?, ?, ?)"
       ).bind(kind, user.email, url, token, new Date().toISOString()).run();
     };
-    const auth = createClassBridgeAuth(env, {
+    const authOptions = {
       emailAndPasswordEnabled: true,
       sendVerificationEmail: captureEmail("verification"),
       sendResetPassword: captureEmail("reset"),
       sendVerificationOnSignUp: true,
       emailVerificationExpiresIn: 2,
       resetPasswordTokenExpiresIn: 10
-    });
+    };
+    const auth = createClassBridgeAuth(env, authOptions);
 
     // This Worker is used only by the local integration test. These control
     // endpoints are not present in worker.js or the production Wrangler config.
@@ -158,7 +159,7 @@ export default {
       return captured ? json(captured) : json({ error: "not_found" }, 404);
     }
 
-    if (url.pathname.startsWith("/api/auth/")) return auth.handler(request);
+    if (url.pathname.startsWith("/api/auth/")) return handleClassBridgeAuthRequest(env, request, authOptions);
     if (url.pathname === "/__test/health") return json({ status: "ok" });
     return json({ error: "not_found" }, 404);
   }
