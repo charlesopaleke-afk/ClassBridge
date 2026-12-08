@@ -353,9 +353,9 @@ async function initialize() {
   }
   try {
     const result = await api("/api/auth/get-session");
-    if (result.response.status === 404) return; // Keep the clearly labelled demo shell while auth is disabled.
-    if (result.response.status === 503) {
-      renderUnavailable("Authentication is intentionally disabled until its email provider and security configuration are approved.");
+    if (result.response.status === 404 || result.response.status >= 500) {
+      // Authentication is disabled or temporarily unavailable in preview.
+      // Keep the clearly labelled demo shell usable; authenticated APIs remain fail-closed.
       return;
     }
     if (!result.response.ok) {
