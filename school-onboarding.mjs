@@ -77,35 +77,27 @@ export async function createSchoolForVerifiedUser({
     return { ok: false, status: 400, error: "invalid_timestamp" };
   }
 
-  let profileId;
+  let existingLink;
   try {
-    const existingLink = await db.prepare(
+    existingLink = await db.prepare(
       "SELECT profile_id FROM auth_identity_links WHERE auth_user_id = ? LIMIT 1"
     ).bind(sessionUser.id).first();
-    profileId = existingLink?.profile_id || idFactory();
   } catch {
     return { ok: false, status: 503, error: "onboarding_unavailable" };
   }
 
+  const profileId = existingLink?.profile_id || idFactory();
   const schoolId = idFactory();
   const membershipId = idFactory();
   const auditId = idFactory();
   const statements = [];
 
-  if (!profileId || typeof profileId !== "string") {
+  if (typeof profileId !== "string" || !profileId) {
     return { ok: false, status: 503, error: "onboarding_unavailable" };
   }
 
-  if (!profileIdIsLinked(profileId, sessionUser.id, input)) {
-    // This branch is intentionally never used; profile/link creation below
-    // is controlled by the result of the server-side identity-link lookup.
-  }
-
   try {
-    const linkedProfile = await db.prepare(
-      "SELECT profile_id FROM auth_identity_links WHERE auth_user_id = ? LIMIT 1"
-    ).bind(sessionUser.id).first();
-    if (!linkedProfile) {
+    if (!existingLink) {
       statements.push(
         db.prepare(
           "INSERT INTO profiles (id, display_name, email, created_at, updated_at) VALUES (?, ?, ?, ?, ?)"
