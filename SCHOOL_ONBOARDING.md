@@ -39,6 +39,7 @@ If any statement fails, the D1 batch must roll back. Unique conflicts return a g
 
 These endpoints are implemented in the Worker but remain unreachable until the existing authentication and email-delivery release switches are explicitly enabled and configured.
 
+- `POST /api/schools` — creates a school and its first active `school_admin` membership from the verified server-side Better Auth session. It rejects browser-supplied identity/role fields and requires an allowed HTTPS Origin.
 - `GET /api/schools/:schoolId/context` — returns the caller's server-resolved membership role and permissions for that school.
 - `GET /api/schools/:schoolId` — reads the selected active school; requires `school:read`.
 - `GET /api/schools/:schoolId/memberships` — returns up to 100 school memberships with basic profile details; requires `memberships:read`.
@@ -46,6 +47,6 @@ These endpoints are implemented in the Worker but remain unreachable until the e
 
 Every endpoint resolves the Better Auth cookie session to an application profile through `auth_identity_links` and checks an active membership for the exact school. The URL school ID is a selector, not proof of authorization.
 
-Updates reject unknown fields, cap JSON request bodies at 16 KiB, and write a school-scoped audit record in the same D1 batch as the change. The API does not accept client-provided profile IDs, membership IDs, roles, school status or slug updates.
+Updates reject unknown fields, cap JSON request bodies at 16 KiB, and write a school-scoped audit record in the same D1 batch as the change. The API does not accept client-provided profile IDs, membership IDs or roles. School status and slug cannot be changed through the settings route.
 
 These are the first tenant-scoped API routes, not the complete school-management backend. Student, staff, attendance, academics, assessment and results endpoints remain separate future implementation milestones and must use their own resource-level authorization checks.
