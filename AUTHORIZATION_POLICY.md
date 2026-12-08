@@ -83,3 +83,10 @@ No production deployment, remote/production D1 migration or write, secret change
 - Student creation can include a same-school enrolment in an active/planned session and active class/arm. Admission number and school ownership are immutable on update; there is no hard-delete route.
 - Mutations require an approved HTTPS Origin, enforce a 16 KiB streamed JSON body limit, and batch field-name-only audit records with data writes.
 - Unit tests and isolated Worker-bound D1 integration cover create, roster/detail reads, forged-authority rejection, update and persisted audit evidence. Production auth/email gates remain off.
+
+
+## Authenticated school discovery
+
+- `GET /api/me/schools` derives the caller from Better Auth's server-managed session, joins through `auth_identity_links`, and returns only active school memberships for active schools.
+- Roles and school IDs are loaded from D1, never supplied by the browser. Results are paginated with a maximum page size of 100.
+- The endpoint is routed behind the same independent authentication and email-delivery release switches as the school and student APIs. Both remain off pending separate release approval.

@@ -61,3 +61,13 @@ The Worker now routes these school-scoped endpoints through `student-api.mjs`:
 School admin/principal roles can manage student records; school admin, principal and head teacher roles can read them. Teachers are limited to assigned class/session rosters. Parent/student roles are denied the general directory. Mutations require an approved HTTPS Origin, cap JSON bodies at 16 KiB, and write field-name-only audit metadata in the same D1 batch as the change.
 
 These routes remain unreachable until the independent authentication and email-delivery release switches and valid Resend configuration are explicitly enabled. No production deployment or remote D1 change is part of this implementation.
+
+
+## Authenticated school discovery (implemented; release-gated)
+
+- `GET /api/me/schools` lists the authenticated user's active school memberships.
+- The user identity is taken only from the Better Auth server-side session; profile IDs, school IDs and roles are never accepted from the browser for this lookup.
+- Results include only active memberships in active schools and expose the role resolved from D1.
+- Pagination defaults to 50 records, caps at 100, and reports whether another page exists.
+- The route shares the existing authentication and email-delivery release gates. It remains unavailable while either gate is off.
+- Unit tests cover session rejection, D1 failure handling, tenant identity derivation, pagination bounds and the release-gate behavior.

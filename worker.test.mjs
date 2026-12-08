@@ -180,3 +180,21 @@ test("school APIs remain unreachable while authentication is disabled", async ()
     assert.equal(response.headers.get("x-frame-options"), "DENY");
   }
 });
+
+
+test("authenticated school discovery remains disabled while the auth release switch is off", async () => {
+  const response = await worker.fetch(request("/api/me/schools"), mockEnv());
+  assert.equal(response.status, 404);
+  assert.deepEqual(await response.json(), { error: "not_found" });
+});
+
+test("authenticated school discovery remains unavailable until email delivery is configured", async () => {
+  const env = {
+    ...mockEnv(),
+    CLASSBRIDGE_AUTH_ENABLED: "true",
+    CLASSBRIDGE_EMAIL_DELIVERY_ENABLED: "false"
+  };
+  const response = await worker.fetch(request("/api/me/schools"), env);
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: "authentication_not_configured" });
+});
