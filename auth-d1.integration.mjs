@@ -131,7 +131,8 @@ try {
     schema.tables.account.columns.some((column) => column.name === "accountId"),
     "account table must retain provider and external account identifiers"
   );
-  process.stdout.write("Better Auth 1.7.29 local D1 schema snapshot: " + JSON.stringify(schema.tables) + "\\n");
+  process.stdout.write("Better Auth 1.7.29 local D1 schema snapshot: " + JSON.stringify(schema.tables) + "\
+");
 
   const batchRollbackResponse = await request("/__test/batch-rollback", {
     method: "POST",
@@ -888,11 +889,14 @@ try {
     operationFailureRecovery: failureRecovery,
     invitationAcceptance: invitationAcceptanceEvidence,
     schoolOnboarding: schoolOnboardingEvidence,
-    schoolApi: schoolApiEvidence,\n    studentApi: studentApiEvidence,
+    schoolApi: schoolApiEvidence,
+    studentApi: studentApiEvidence,
     target: "Wrangler local D1 only; no remote D1 access"
-  }, null, 2) + "\n");
+  }, null, 2) + "
+");
 } catch (error) {
-  process.stderr.write(`Local Better Auth D1 integration failed: ${error.stack || error}\n`);
+  process.stderr.write(`Local Better Auth D1 integration failed: ${error.stack || error}
+`);
   process.exitCode = 1;
 } finally {
   if (child && (started || child.exitCode === null)) {
