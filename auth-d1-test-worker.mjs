@@ -1,5 +1,6 @@
 import { getMigrations } from "better-auth/db/migration";
 import { createClassBridgeAuth, handleClassBridgeAuthRequest } from "./auth.mjs";
+import { resolveAuthenticatedSchoolContext } from "./auth-context.mjs";
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -45,6 +46,56 @@ export default {
       } catch (error) {
         return json({ error: "migration_failed", message: error instanceof Error ? error.message : "unknown" }, 500);
       }
+    }
+
+    if (url.pathname === "/__test/app-migrate") {
+      if (request.method !== "POST" || !authorized(request, env)) return json({ error: "not_found" }, 404);
+      const body = await request.json().catch(() => ({}));
+      if (typeof body.sql !== "string" || body.sql.length < 1 || body.sql.length > 200_000) {
+        return json({ error: "invalid_migration_sql" }, 400);
+      }
+      try {
+        await env.DB.exec(body.sql);
+        return json({ status: "applied" });
+      } catch (error) {
+        return json({ error: "app_migration_failed", message: error instanceof Error ? error.message : "unknown" }, 500);
+      }
+    }
+
+    if (url.pathname === "/__test/seed-school-context") {
+      if (request.method !== "POST" || !authorized(request, env)) return json({ error: "not_found" }, 404);
+      const body = await request.json().catch(() => ({}));
+      const required = ["authUserId", "profileId", "schoolId", "membershipId", "schoolName", "schoolSlug", "email", "role", "membershipStatus", "schoolStatus"];
+      if (required.some((key) => typeof body[key] !== "string" || !body[key].trim())) {
+        return json({ error: "invalid_school_context_seed" }, 400);
+      }
+      const now = new Date().toISOString();
+      try {
+        await env.DB.batch([
+          env.DB.prepare("INSERT INTO schools (id, name, slug, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+            .bind(body.schoolId, body.schoolName, body.schoolSlug, body.schoolStatus, now, now),
+          env.DB.prepare("INSERT INTO profiles (id, display_name, email, created_at, updated_at) VALUES (?, ?, ?, ?, ?)")
+            .bind(body.profileId, "Integration Test Profile", body.email, now, now),
+          env.DB.prepare("INSERT INTO school_memberships (id, school_id, profile_id, role, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+            .bind(body.membershipId, body.schoolId, body.profileId, body.role, body.membershipStatus, now, now),
+          env.DB.prepare("INSERT INTO auth_identity_links (id, auth_user_id, profile_id, created_at) VALUES (?, ?, ?, ?)")
+            .bind("link-" + body.schoolId, body.authUserId, body.profileId, now)
+        ]);
+        return json({ status: "seeded" });
+      } catch (error) {
+        return json({ error: "school_context_seed_failed", message: error instanceof Error ? error.message : "unknown" }, 500);
+      }
+    }
+
+    if (url.pathname === "/__test/school-context") {
+      if (request.method !== "GET" || !authorized(request, env)) return json({ error: "not_found" }, 404);
+      const result = await resolveAuthenticatedSchoolContext({
+        auth,
+        request,
+        db: env.DB,
+        selectedSchoolId: url.searchParams.get("schoolId")
+      });
+      return json(result, result.status || 200);
     }
 
     if (url.pathname === "/__test/schema") {
