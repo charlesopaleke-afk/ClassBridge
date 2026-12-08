@@ -35,12 +35,13 @@ function setup({ session = { user: { id: "auth-user-a" }, session: { id: "sessio
 
 test("lists only the authenticated user's school memberships using a server-derived identity", async () => {
   const ctx = setup();
-  const response = await handleMySchoolsApiRequest({ request: ctx.request(), env: ctx.env, auth: ctx.auth });
+  const request = ctx.request();
+  const response = await handleMySchoolsApiRequest({ request, env: ctx.env, auth: ctx.auth });
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.deepEqual(body.schools, schoolRows);
   assert.deepEqual(body.pagination, { limit: 50, offset: 0, hasMore: false });
-  assert.equal(ctx.calls[0].sessionArgs.headers, ctx.request().headers);
+  assert.equal(ctx.calls[0].sessionArgs.headers, request.headers);
   assert.match(ctx.calls[1].sql, /auth_identity_links ail/);
   assert.match(ctx.calls[1].sql, /sm.status = 'active' AND s.status = 'active'/);
   assert.deepEqual(ctx.calls[2].args, ["auth-user-a", 51, 0]);
