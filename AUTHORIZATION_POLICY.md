@@ -72,3 +72,8 @@ The initial defaults separate teacher entry, leadership review/approval and admi
 - Update and audit statements are submitted as one D1 batch; audit metadata records changed field names, not submitted values.
 - Production Worker routing remains fail-closed behind the existing independent auth and email-delivery switches. Those switches remain off until an explicit release decision and environment review.
 - This milestone does not enable student, staff, academic, attendance, score or result APIs. Those require their own resource-specific authorization and tenant-isolation tests.
+
+
+## Student API implementation status
+
+Student API milestone: the authenticated Worker exposes school-scoped student roster and record routes behind the same fail-closed authentication/email gates. School admins and principals can create/update students; school admins, principals and head teachers can read records; teachers must supply a session/class roster filter backed by a D1-loaded teacher assignment. Parent/student roles are denied the general student directory; parent-child access remains a separate verified-link workflow. Student create/update and optional enrolment writes include field-name-only audit metadata in the same D1 batch. The student API has unit coverage; isolated Worker-bound D1 integration coverage is still a required CI/review gate before this milestone is considered complete.
