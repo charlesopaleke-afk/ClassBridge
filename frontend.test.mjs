@@ -2,12 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [html, css, js, manifest, worker] = await Promise.all([
+const [html, css, js, manifest, worker, icon] = await Promise.all([
   readFile(new URL("./index.html", import.meta.url), "utf8"),
   readFile(new URL("./app.css", import.meta.url), "utf8"),
   readFile(new URL("./app.js", import.meta.url), "utf8"),
   readFile(new URL("./manifest.webmanifest", import.meta.url), "utf8"),
-  readFile(new URL("./sw.js", import.meta.url), "utf8")
+  readFile(new URL("./sw.js", import.meta.url), "utf8"),
+  readFile(new URL("./icon.svg", import.meta.url), "utf8")
 ]);
 
 test("portal shell exposes accessible navigation and a live content region", () => {
@@ -43,6 +44,8 @@ test("PWA manifest and service worker use a versioned local app-shell cache", ()
   assert.equal(parsed.icons[0].src, "/icon.svg");
   assert.match(worker, /classbridge-shell-v3/);
   assert.match(worker, /icon\.svg/);
+  assert.match(icon, /<svg[\s>]/);
+  assert.match(icon, /viewBox="0 0 512 512"/);
   assert.match(worker, /APP_SHELL/);
   assert.match(worker, /report-card-engine\.mjs/);
 });
