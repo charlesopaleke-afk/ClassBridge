@@ -1,6 +1,8 @@
 import { getMigrations } from "better-auth/db/migration";
 import { createClassBridgeAuth, handleClassBridgeAuthRequest } from "./auth.mjs";
 import { resolveAuthenticatedSchoolContext } from "./auth-context.mjs";
+import { acceptSchoolInvitation } from "./invitation-acceptance.mjs";
+import { hashInvitationSecret } from "./invitation-security.mjs";
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -84,6 +86,71 @@ export default {
       } catch (error) {
         return json({ error: "school_context_seed_failed", message: error instanceof Error ? error.message : "unknown" }, 500);
       }
+    }
+
+    if (url.pathname === "/__test/mark-email-verified") {
+      if (request.method !== "POST" || !authorized(request, env)) return json({ error: "not_found" }, 404);
+      const body = await request.json().catch(() => ({}));
+      if (typeof body.email !== "string" || !body.email || body.email.length > 254) {
+        return json({ error: "invalid_email" }, 400);
+      }
+      const result = await env.DB.prepare("UPDATE user SET emailVerified = 1 WHERE email = ?")
+        .bind(body.email).run();
+      return json({ status: "verified_for_test", changed: Number(result?.meta?.changes || 0) });
+    }
+
+    if (url.pathname === "/__test/seed-invitation") {
+      if (request.method !== "POST" || !authorized(request, env)) return json({ error: "not_found" }, 404);
+      const body = await request.json().catch(() => ({}));
+      const required = ["schoolId", "schoolSlug", "inviteeProfileId", "adminProfileId", "inviteeEmail", "token"];
+      if (required.some((key) => typeof body[key] !== "string" || !body[key].trim())) {
+        return json({ error: "invalid_invitation_seed" }, 400);
+      }
+      try {
+        const now = new Date().toISOString();
+        const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+        const tokenHash = await hashInvitationSecret(body.token);
+        await env.DB.batch([
+          env.DB.prepare("INSERT INTO schools (id, name, slug, status, created_at, updated_at) VALUES (?, ?, ?, 'active', ?, ?)")
+            .bind(body.schoolId, "Invitation Integration School", body.schoolSlug, now, now),
+          env.DB.prepare("INSERT INTO profiles (id, display_name, email, created_at, updated_at) VALUES (?, ?, ?, ?, ?)")
+            .bind(body.adminProfileId, "Invitation Admin", "admin-" + body.schoolSlug + "@example.invalid", now, now),
+          env.DB.prepare("INSERT INTO profiles (id, display_name, email, created_at, updated_at) VALUES (?, ?, ?, ?, ?)")
+            .bind(body.inviteeProfileId, "Invitation Invitee", body.inviteeEmail, now, now),
+          env.DB.prepare("INSERT INTO school_memberships (id, school_id, profile_id, role, status, created_at, updated_at) VALUES (?, ?, ?, 'school_admin', 'active', ?, ?)")
+            .bind("admin-" + body.schoolId, body.schoolId, body.adminProfileId, now, now),
+          env.DB.prepare("INSERT INTO school_memberships (id, school_id, profile_id, role, status, created_at, updated_at) VALUES (?, ?, ?, 'teacher', 'invited', ?, ?)")
+            .bind("invitee-" + body.schoolId, body.schoolId, body.inviteeProfileId, now, now),
+          env.DB.prepare("INSERT INTO school_invitations (id, school_id, membership_id, invited_email, token_hash, status, created_by_membership_id, created_at, expires_at) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?, ?)")
+            .bind("invitation-" + body.schoolId, body.schoolId, "invitee-" + body.schoolId, body.inviteeEmail.toLowerCase(), tokenHash, "admin-" + body.schoolId, now, expiresAt)
+        ]);
+        return json({ status: "seeded", invitationId: "invitation-" + body.schoolId });
+      } catch (error) {
+        return json({ error: "invitation_seed_failed", message: error instanceof Error ? error.message : "unknown" }, 500);
+      }
+    }
+
+    if (url.pathname === "/__test/accept-invitation") {
+      if (request.method !== "POST" || !authorized(request, env)) return json({ error: "not_found" }, 404);
+      const body = await request.json().catch(() => ({}));
+      const session = await auth.api.getSession({ headers: request.headers });
+      if (!session?.user || !session?.session) return json({ ok: false, error: "unauthorized" }, 401);
+      const result = await acceptSchoolInvitation({
+        db: env.DB,
+        sessionUser: session.user,
+        token: body.token
+      });
+      return json(result, result.status);
+    }
+
+    if (url.pathname === "/__test/invitation-state") {
+      if (request.method !== "GET" || !authorized(request, env)) return json({ error: "not_found" }, 404);
+      const invitationId = url.searchParams.get("invitationId");
+      if (!invitationId || invitationId.length > 128) return json({ error: "invalid_invitation_id" }, 400);
+      const state = await env.DB.prepare(
+        "SELECT i.status AS invitation_status, sm.status AS membership_status, ail.auth_user_id, ail.profile_id, (SELECT COUNT(*) FROM audit_logs al WHERE al.entity_id = i.id AND al.action = 'membership.invitation_accepted') AS audit_count, (SELECT COUNT(*) FROM invitation_acceptance_claims c WHERE c.invitation_id = i.id) AS claim_count FROM school_invitations i JOIN school_memberships sm ON sm.id = i.membership_id AND sm.school_id = i.school_id LEFT JOIN auth_identity_links ail ON ail.profile_id = sm.profile_id WHERE i.id = ?"
+      ).bind(invitationId).first();
+      return state ? json(state) : json({ error: "not_found" }, 404);
     }
 
     if (url.pathname === "/__test/school-context") {
