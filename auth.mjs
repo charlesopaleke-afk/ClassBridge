@@ -1,4 +1,5 @@
 import { betterAuth } from "better-auth";
+import { createAuthMiddleware } from "better-auth/api";
 
 function requireHttpsOrigin(value, label) {
   if (typeof value !== "string" || value.length === 0) {
@@ -93,6 +94,11 @@ export function createClassBridgeAuth(env, {
     baseOrigin
   );
 
+  // The D1 adapter executes some Better Auth registration writes sequentially.
+  // Track only a user created by this request so a later failed signup can
+  // compensate that exact identity without touching pre-existing accounts.
+  let userCreatedByThisRequest = null;
+
   return betterAuth({
     appName: "ClassBridge",
     database: env.DB,
@@ -104,6 +110,35 @@ export function createClassBridgeAuth(env, {
       requireEmailVerification,
       resetPasswordTokenExpiresIn,
       ...(sendResetPassword ? { sendResetPassword } : {})
+    },
+    databaseHooks: {
+      user: {
+        create: {
+          after: async (user) => {
+            userCreatedByThisRequest = user.id;
+          }
+        }
+      }
+    },
+    hooks: {
+      after: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== "/sign-up/email" || !userCreatedByThisRequest) return;
+        const returned = ctx.context.returned;
+        const failed = returned instanceof Error ||
+          (returned instanceof Response && !returned.ok);
+        if (!failed) return;
+
+        try {
+          // Deleting the newly-created user also removes any partial account or
+          // session rows through the Better Auth schema's cascading foreign keys.
+          await env.DB.prepare("DELETE FROM user WHERE id = ?")
+            .bind(userCreatedByThisRequest)
+            .run();
+        } catch {
+          // Preserve the original signup error; never log identity or credentials.
+          console.error("ClassBridge failed to compensate an incomplete signup.");
+        }
+      })
     },
     ...(sendVerificationEmail ? {
       emailVerification: {
