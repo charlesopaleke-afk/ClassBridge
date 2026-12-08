@@ -386,6 +386,20 @@ try {
     },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {})
   });
+  const schoolCreationViaApi = await schoolApi("", {
+    method: "POST",
+    body: {
+      name: "API Onboarding Academy",
+      slug: "api-onboarding-academy",
+      address: "Ibadan, Oyo State"
+    },
+    origin
+  });
+  await assertStatus(schoolCreationViaApi, 201);
+  const schoolCreationViaApiBody = await schoolCreationViaApi.json();
+  assert.equal(schoolCreationViaApiBody.school.slug, "api-onboarding-academy");
+  assert.equal(schoolCreationViaApiBody.membership.role, "school_admin");
+
   const activeSchoolApiContext = await schoolApi("/" + contextSchoolId + "/context");
   await assertStatus(activeSchoolApiContext, 200);
   const activeSchoolApiContextBody = await activeSchoolApiContext.json();
@@ -426,6 +440,7 @@ try {
   await assertStatus(teacherSchoolUpdate, 403);
 
   const schoolApiEvidence = {
+    schoolCreationStatus: schoolCreationViaApi.status,
     activeContextStatus: activeSchoolApiContext.status,
     schoolReadStatus: activeSchoolRead.status,
     adminMembershipListStatus: schoolAdminMembershipList.status,
