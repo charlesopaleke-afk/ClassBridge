@@ -13,7 +13,7 @@ const school = {
   status: "active", created_at: "2026-01-01", updated_at: "2026-01-01"
 };
 
-function setup({ membership = activeMembership, session = true, failDb = false } = {}) {
+function setup({ membership = activeMembership, session = true, user = { id: "auth-user-a", name: "Ada Owner", email: "ada@example.com", emailVerified: true }, failDb = false } = {}) {
   const calls = [];
   const db = {
     prepare(sql) {
@@ -44,7 +44,7 @@ function setup({ membership = activeMembership, session = true, failDb = false }
     }
   };
   const auth = { api: { async getSession() {
-    return session ? { user: { id: "auth-user-a" }, session: { id: "session-a" } } : null;
+    return session ? { user, session: { id: "session-a" } } : null;
   } } };
   const env = { DB: db, BETTER_AUTH_TRUSTED_ORIGINS: "https://classbridge.example.com" };
   const request = (path, method = "GET", body, headers = {}) => new Request(
@@ -186,4 +186,38 @@ test("does not leak D1 failures to API callers", async () => {
   });
   assert.equal(response.status, 503);
   assert.equal((await response.text()).includes("private detail"), false);
+});
+
+test("creates a school only from the verified server-side session user", async () => {
+  const ctx = setup();
+  const response = await handleSchoolApiRequest({
+    request: ctx.request("/api/schools", "POST", {
+      name: "Bright Future Academy",
+      slug: "bright-future-academy",
+      address: "Abeokuta"
+    }, { origin: "https://classbridge.example.com" }),
+    env: ctx.env, auth: ctx.auth
+  });
+  assert.equal(response.status, 201);
+  const body = await response.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.membership.role, "school_admin");
+  assert.equal(ctx.calls.some((call) => call.batch === 3), true);
+});
+
+test("school creation rejects missing session, unverified account, untrusted origin and forged authority", async () => {
+  const cases = [
+    { options: { session: false }, headers: { origin: "https://classbridge.example.com" }, body: { name: "Test Academy", slug: "test-academy" }, expected: 401 },
+    { options: { user: { id: "user-a", name: "Ada", email: "ada@example.com", emailVerified: false } }, headers: { origin: "https://classbridge.example.com" }, body: { name: "Test Academy", slug: "test-academy" }, expected: 403 },
+    { options: {}, headers: { origin: "https://evil.example" }, body: { name: "Test Academy", slug: "test-academy" }, expected: 403 },
+    { options: {}, headers: { origin: "https://classbridge.example.com" }, body: { name: "Test Academy", slug: "test-academy", role: "school_admin" }, expected: 400 }
+  ];
+  for (const item of cases) {
+    const ctx = setup(item.options);
+    const response = await handleSchoolApiRequest({
+      request: ctx.request("/api/schools", "POST", item.body, item.headers),
+      env: ctx.env, auth: ctx.auth
+    });
+    assert.equal(response.status, item.expected);
+  }
 });
