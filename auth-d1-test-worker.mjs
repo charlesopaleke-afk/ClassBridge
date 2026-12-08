@@ -48,21 +48,6 @@ export default {
       }
     }
 
-    if (url.pathname === "/__test/app-migrate") {
-      if (request.method !== "POST" || !authorized(request, env)) return json({ error: "not_found" }, 404);
-      const body = await request.json().catch(() => ({}));
-      if (typeof body.sql !== "string" || body.sql.length < 1 || body.sql.length > 200_000) {
-        return json({ error: "invalid_migration_sql" }, 400);
-      }
-      try {
-        const executableSql = body.sql.replace(/^\s*--.*$/gm, "").trim();
-        await env.DB.exec(executableSql);
-        return json({ status: "applied" });
-      } catch (error) {
-        return json({ error: "app_migration_failed", message: error instanceof Error ? error.message : "unknown" }, 500);
-      }
-    }
-
     if (url.pathname === "/__test/seed-school-context") {
       if (request.method !== "POST" || !authorized(request, env)) return json({ error: "not_found" }, 404);
       const body = await request.json().catch(() => ({}));
