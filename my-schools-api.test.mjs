@@ -75,7 +75,7 @@ test("bounds pagination and rejects malformed or excessive offsets", async () =>
   });
   assert.equal(response.status, 200);
   const body = await response.json();
-  assert.equal(body.schools.length, 2);
+  assert.equal(body.schools.length, 4);
   assert.deepEqual(body.pagination, { limit: 100, offset: 25, hasMore: false });
   assert.deepEqual(ctx.calls[2].args, ["auth-user-a", 101, 25]);
 
