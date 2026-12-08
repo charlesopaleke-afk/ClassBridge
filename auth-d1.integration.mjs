@@ -395,14 +395,6 @@ try {
   const inviteePayload = await inviteeSignup.json();
   const inviteeCookie = inviteeSignup.headers.getSetCookie().map((value) => value.split(";")[0]).join("; ");
 
-  const markVerified = await request("/__test/mark-email-verified", {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-classbridge-test-control": controlToken },
-    body: JSON.stringify({ email: inviteeEmail })
-  });
-  await assertStatus(markVerified, 200);
-  assert.equal((await markVerified.json()).changed, 1);
-
   const invitationToken = "I".repeat(43);
   const invitationSeed = await request("/__test/seed-invitation", {
     method: "POST",
@@ -431,6 +423,49 @@ try {
     });
   }
 
+  const unverifiedAcceptance = await acceptInvitation();
+  await assertStatus(unverifiedAcceptance, 400);
+  const stateAfterUnverifiedResponse = await request("/__test/invitation-state?invitationId=" + encodeURIComponent(seededInvitation.invitationId), {
+    headers: { "x-classbridge-test-control": controlToken }
+  });
+  await assertStatus(stateAfterUnverifiedResponse, 200);
+  const stateAfterUnverified = await stateAfterUnverifiedResponse.json();
+  assert.equal(stateAfterUnverified.invitation_status, "pending");
+  assert.equal(stateAfterUnverified.membership_status, "invited");
+  assert.equal(Number(stateAfterUnverified.claim_count), 0);
+  assert.equal(Number(stateAfterUnverified.audit_count), 0);
+
+  const markVerified = await request("/__test/mark-email-verified", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-classbridge-test-control": controlToken },
+    body: JSON.stringify({ email: inviteeEmail })
+  });
+  await assertStatus(markVerified, 200);
+  assert.equal((await markVerified.json()).changed, 1);
+
+  const auditFault = async (action) => {
+    const response = await request("/__test/invitation-audit-fault", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-classbridge-test-control": controlToken },
+      body: JSON.stringify({ action })
+    });
+    await assertStatus(response, 200);
+  };
+  await auditFault("install");
+  const failedAcceptance = await acceptInvitation();
+  await assertStatus(failedAcceptance, 400);
+  const stateAfterFailedBatchResponse = await request("/__test/invitation-state?invitationId=" + encodeURIComponent(seededInvitation.invitationId), {
+    headers: { "x-classbridge-test-control": controlToken }
+  });
+  await assertStatus(stateAfterFailedBatchResponse, 200);
+  const stateAfterFailedBatch = await stateAfterFailedBatchResponse.json();
+  assert.equal(stateAfterFailedBatch.invitation_status, "pending");
+  assert.equal(stateAfterFailedBatch.membership_status, "invited");
+  assert.equal(stateAfterFailedBatch.auth_user_id, null);
+  assert.equal(Number(stateAfterFailedBatch.claim_count), 0);
+  assert.equal(Number(stateAfterFailedBatch.audit_count), 0);
+  await auditFault("remove");
+
   const invitationAttempts = await Promise.all([acceptInvitation(), acceptInvitation()]);
   const successfulAcceptances = invitationAttempts.filter((response) => response.status === 200);
   assert.equal(successfulAcceptances.length, 1,
@@ -456,6 +491,15 @@ try {
   const stateAfterReuse = await stateAfterReuseResponse.json();
   assert.equal(Number(stateAfterReuse.audit_count), 1);
   assert.equal(Number(stateAfterReuse.claim_count), 1);
+
+  const invitationAcceptanceEvidence = {
+    unverifiedAttemptStatus: unverifiedAcceptance.status,
+    injectedAuditFailureStatus: failedAcceptance.status,
+    stateAfterInjectedFailure: stateAfterFailedBatch,
+    concurrentStatuses: invitationAttempts.map((response) => response.status),
+    finalState: invitationState,
+    replayStatus: reusedInvitation.status
+  };
 
   const resetRequest = await request("/api/auth/request-password-reset", {
     method: "POST",
@@ -551,6 +595,7 @@ try {
     verification: "captured email; expired verification token rejected",
     passwordReset: "captured email; token consumed once; expired reset token rejected",
     operationFailureRecovery: failureRecovery,
+    invitationAcceptance: invitationAcceptanceEvidence,
     target: "Wrangler local D1 only; no remote D1 access"
   }, null, 2) + "\n");
 } catch (error) {
