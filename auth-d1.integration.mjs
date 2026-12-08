@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -11,16 +11,26 @@ const origin = "https://classbridge-auth-integration.local";
 const controlToken = "local-only-control-token";
 const testPassword = ["ClassBridge", "Only", "Test", 123, "!"].join("-");
 const persistPath = await mkdtemp(join(tmpdir(), "classbridge-auth-d1-"));
-const child = spawn("wrangler", [
-  "dev",
-  "--config", "wrangler.auth-test.toml",
-  "--local",
-  "--ip", host,
-  "--port", String(port),
-  "--persist-to", persistPath
-], { stdio: "ignore", windowsHide: true });
+let child = null;
 
 let started = false;
+async function runLocalAppMigrations() {
+  const migration = spawn("wrangler", [
+    "d1", "migrations", "apply", "classbridge-auth-integration-local",
+    "--local",
+    "--config", "wrangler.auth-test.toml",
+    "--persist-to", persistPath,
+    "--yes"
+  ], { stdio: "inherit", windowsHide: true });
+  await new Promise((resolve, reject) => {
+    migration.once("error", reject);
+    migration.once("exit", (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`Local D1 application migrations exited with code ${code}`));
+    });
+  });
+}
+
 async function waitForWorker() {
   const deadline = Date.now() + 45_000;
   while (Date.now() < deadline) {
@@ -68,33 +78,17 @@ async function requestWithOrigin(path, requestOrigin, options = {}) {
 }
 
 try {
+  await runLocalAppMigrations();
+  child = spawn("wrangler", [
+    "dev",
+    "--config", "wrangler.auth-test.toml",
+    "--local",
+    "--ip", host,
+    "--port", String(port),
+    "--persist-to", persistPath
+  ], { stdio: "ignore", windowsHide: true });
   await waitForWorker();
   started = true;
-
-  // Apply the repository's real application migrations to the same isolated
-  // local D1 database before Better Auth creates its own tables.
-  const appMigrations = [
-    "0001_initial.sql",
-    "0002_assessments_and_results.sql",
-    "0003_result_integrity_guards.sql",
-    "0004_publication_version_guard.sql",
-    "0005_score_edit_stage_guard.sql",
-    "0006_auth_identity_links.sql",
-    "0007_school_invitations.sql",
-    "0008_invitation_acceptance_guard.sql"
-  ];
-  for (const filename of appMigrations) {
-    const sql = await readFile(new URL(filename, import.meta.url), "utf8");
-    const response = await request("/__test/app-migrate", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-classbridge-test-control": controlToken
-      },
-      body: JSON.stringify({ sql })
-    });
-    await assertStatus(response, 200);
-  }
 
   const migrationResponse = await request("/__test/migrate", {
     method: "POST",
@@ -489,7 +483,7 @@ try {
   process.stderr.write(`Local Better Auth D1 integration failed: ${error.stack || error}\n`);
   process.exitCode = 1;
 } finally {
-  if (started || child.exitCode === null) {
+  if (child && (started || child.exitCode === null)) {
     child.kill("SIGTERM");
     await new Promise((resolve) => {
       if (child.exitCode !== null) return resolve();
