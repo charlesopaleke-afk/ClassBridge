@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -70,6 +70,31 @@ async function requestWithOrigin(path, requestOrigin, options = {}) {
 try {
   await waitForWorker();
   started = true;
+
+  // Apply the repository's real application migrations to the same isolated
+  // local D1 database before Better Auth creates its own tables.
+  const appMigrations = [
+    "0001_initial.sql",
+    "0002_assessments_and_results.sql",
+    "0003_result_integrity_guards.sql",
+    "0004_publication_version_guard.sql",
+    "0005_score_edit_stage_guard.sql",
+    "0006_auth_identity_links.sql",
+    "0007_school_invitations.sql",
+    "0008_invitation_acceptance_guard.sql"
+  ];
+  for (const filename of appMigrations) {
+    const sql = await readFile(new URL(filename, import.meta.url), "utf8");
+    const response = await request("/__test/app-migrate", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-classbridge-test-control": controlToken
+      },
+      body: JSON.stringify({ sql })
+    });
+    await assertStatus(response, 200);
+  }
 
   const migrationResponse = await request("/__test/migrate", {
     method: "POST",
@@ -243,6 +268,91 @@ try {
   const sessionPayload = await sessionResponse.json();
   assert.equal(sessionPayload.user.email, email);
   assert.ok(sessionPayload.session.id);
+
+  const contextProfileId = "profile-context-" + Date.now();
+  const contextSchoolId = "school-context-active";
+  const contextEmail = signup.user.email;
+  async function seedSchoolContext({
+    schoolId,
+    schoolName,
+    schoolSlug,
+    membershipId,
+    role = "teacher",
+    membershipStatus = "active",
+    schoolStatus = "active"
+  }) {
+    const response = await request("/__test/seed-school-context", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-classbridge-test-control": controlToken
+      },
+      body: JSON.stringify({
+        authUserId: signup.user.id,
+        profileId: contextProfileId,
+        schoolId,
+        membershipId,
+        schoolName,
+        schoolSlug,
+        email: contextEmail,
+        role,
+        membershipStatus,
+        schoolStatus
+      })
+    });
+    await assertStatus(response, 200);
+  }
+
+  await seedSchoolContext({
+    schoolId: contextSchoolId,
+    schoolName: "Active Context School",
+    schoolSlug: "active-context-school",
+    membershipId: "membership-context-active"
+  });
+  await seedSchoolContext({
+    schoolId: "school-context-suspended",
+    schoolName: "Suspended Context School",
+    schoolSlug: "suspended-context-school",
+    membershipId: "membership-context-suspended",
+    schoolStatus: "suspended"
+  });
+  await seedSchoolContext({
+    schoolId: "school-context-invited",
+    schoolName: "Invited Context School",
+    schoolSlug: "invited-context-school",
+    membershipId: "membership-context-invited",
+    membershipStatus: "invited"
+  });
+
+  async function schoolContext(schoolId, cookie = cookieHeader) {
+    return request("/__test/school-context?schoolId=" + encodeURIComponent(schoolId), {
+      headers: {
+        "x-classbridge-test-control": controlToken,
+        ...(cookie ? { cookie } : {})
+      }
+    });
+  }
+
+  const activeSchoolContext = await schoolContext(contextSchoolId);
+  await assertStatus(activeSchoolContext, 200);
+  const activeContext = await activeSchoolContext.json();
+  assert.equal(activeContext.ok, true);
+  assert.equal(activeContext.authUserId, signup.user.id);
+  assert.equal(activeContext.profileId, contextProfileId);
+  assert.equal(activeContext.access.schoolId, contextSchoolId);
+  assert.equal(activeContext.access.role, "teacher");
+
+  const crossSchoolContext = await schoolContext("school-not-linked");
+  await assertStatus(crossSchoolContext, 403);
+  assert.equal((await crossSchoolContext.json()).error, "active_school_membership_required");
+
+  const suspendedSchoolContext = await schoolContext("school-context-suspended");
+  await assertStatus(suspendedSchoolContext, 403);
+  const invitedMembershipContext = await schoolContext("school-context-invited");
+  await assertStatus(invitedMembershipContext, 403);
+
+  const noSessionContext = await schoolContext(contextSchoolId, "");
+  await assertStatus(noSessionContext, 401);
 
   const expireResponse = await request("/__test/expire-session", {
     method: "POST",
