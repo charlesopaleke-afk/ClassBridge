@@ -3,7 +3,7 @@ import { requirePermission } from "./authorization.mjs";
 
 const MAX_BODY_BYTES = 16 * 1024;
 const STUDENT_STATUSES = new Set(["active", "withdrawn", "graduated", "transferred", "archived"]);
-const DATE_PATTERN = /^\\d{4}-\\d{2}-\\d{2}$/;
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -17,7 +17,7 @@ async function readJson(request) {
     return { ok: false, status: 415, error: "json_content_type_required" };
   }
   const length = request.headers.get("content-length");
-  if (length && (!/^\\d+$/.test(length) || Number(length) > MAX_BODY_BYTES)) {
+  if (length && (!/^\d+$/.test(length) || Number(length) > MAX_BODY_BYTES)) {
     return { ok: false, status: 413, error: "request_body_too_large" };
   }
   const reader = request.body?.getReader();
@@ -59,7 +59,7 @@ function validDate(value) {
 }
 
 function route(pathname) {
-  const match = pathname.match(/^\\/api\\/schools\\/([^/]+)\\/students(?:\\/([^/]+))?$/);
+  const match = pathname.match(/^\/api\/schools\/([^/]+)\/students(?:\/([^/]+))?$/);
   if (!match) return null;
   let schoolId, studentId;
   try {
@@ -151,7 +151,7 @@ export async function handleStudentApiRequest({ request, env, auth }) {
       if (search) {
         if (search.length > 100) return json({ error: "invalid_search" }, 400);
         where.push("(st.admission_number LIKE ? OR st.first_name LIKE ? OR st.middle_name LIKE ? OR st.last_name LIKE ?)");
-        const term = "%" + search.replace(/[\\%_]/g, "\\$&") + "%";
+        const term = "%" + search.replace(/[\%_]/g, "\$&") + "%";
         values.push(term, term, term, term);
       }
       if (sessionId || classId || armId) {
