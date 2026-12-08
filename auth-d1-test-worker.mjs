@@ -26,7 +26,7 @@ export default {
       sendVerificationEmail: captureEmail("verification"),
       sendResetPassword: captureEmail("reset"),
       sendVerificationOnSignUp: true,
-      emailVerificationExpiresIn: 2,
+      emailVerificationExpiresIn: 120,
       resetPasswordTokenExpiresIn: 10
     };
     const auth = createClassBridgeAuth(env, authOptions);
@@ -290,7 +290,16 @@ export default {
       return captured ? json(captured) : json({ error: "not_found" }, 404);
     }
 
-    if (url.pathname.startsWith("/api/auth/")) return handleClassBridgeAuthRequest(env, request, authOptions);
+    if (url.pathname.startsWith("/api/auth/")) {
+      let requestAuthOptions = authOptions;
+      if (url.pathname === "/api/auth/sign-up/email") {
+        const signupBody = await request.clone().json().catch(() => ({}));
+        if (typeof signupBody.email === "string" && signupBody.email.startsWith("expired-verification-")) {
+          requestAuthOptions = { ...authOptions, emailVerificationExpiresIn: 1 };
+        }
+      }
+      return handleClassBridgeAuthRequest(env, request, requestAuthOptions);
+    }
     if (url.pathname === "/__test/health") return json({ status: "ok" });
     return json({ error: "not_found" }, 404);
   }
