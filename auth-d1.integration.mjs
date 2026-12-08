@@ -11,16 +11,26 @@ const origin = "https://classbridge-auth-integration.local";
 const controlToken = "local-only-control-token";
 const testPassword = ["ClassBridge", "Only", "Test", 123, "!"].join("-");
 const persistPath = await mkdtemp(join(tmpdir(), "classbridge-auth-d1-"));
-const child = spawn("wrangler", [
-  "dev",
-  "--config", "wrangler.auth-test.toml",
-  "--local",
-  "--ip", host,
-  "--port", String(port),
-  "--persist-to", persistPath
-], { stdio: "ignore", windowsHide: true });
+let child = null;
 
 let started = false;
+async function runLocalAppMigrations() {
+  const migration = spawn("wrangler", [
+    "d1", "migrations", "apply", "classbridge-auth-integration-local",
+    "--local",
+    "--config", "wrangler.auth-test.toml",
+    "--persist-to", persistPath,
+    "--force"
+  ], { stdio: "inherit", windowsHide: true });
+  await new Promise((resolve, reject) => {
+    migration.once("error", reject);
+    migration.once("exit", (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`Local D1 application migrations exited with code ${code}`));
+    });
+  });
+}
+
 async function waitForWorker() {
   const deadline = Date.now() + 45_000;
   while (Date.now() < deadline) {
@@ -68,6 +78,15 @@ async function requestWithOrigin(path, requestOrigin, options = {}) {
 }
 
 try {
+  await runLocalAppMigrations();
+  child = spawn("wrangler", [
+    "dev",
+    "--config", "wrangler.auth-test.toml",
+    "--local",
+    "--ip", host,
+    "--port", String(port),
+    "--persist-to", persistPath
+  ], { stdio: "ignore", windowsHide: true });
   await waitForWorker();
   started = true;
 
@@ -244,6 +263,91 @@ try {
   assert.equal(sessionPayload.user.email, email);
   assert.ok(sessionPayload.session.id);
 
+  const contextProfileId = "profile-context-" + Date.now();
+  const contextSchoolId = "school-context-active";
+  const contextEmail = signup.user.email;
+  async function seedSchoolContext({
+    schoolId,
+    schoolName,
+    schoolSlug,
+    membershipId,
+    role = "teacher",
+    membershipStatus = "active",
+    schoolStatus = "active"
+  }) {
+    const response = await request("/__test/seed-school-context", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-classbridge-test-control": controlToken
+      },
+      body: JSON.stringify({
+        authUserId: signup.user.id,
+        profileId: contextProfileId,
+        schoolId,
+        membershipId,
+        schoolName,
+        schoolSlug,
+        email: contextEmail,
+        role,
+        membershipStatus,
+        schoolStatus
+      })
+    });
+    await assertStatus(response, 200);
+  }
+
+  await seedSchoolContext({
+    schoolId: contextSchoolId,
+    schoolName: "Active Context School",
+    schoolSlug: "active-context-school",
+    membershipId: "membership-context-active"
+  });
+  await seedSchoolContext({
+    schoolId: "school-context-suspended",
+    schoolName: "Suspended Context School",
+    schoolSlug: "suspended-context-school",
+    membershipId: "membership-context-suspended",
+    schoolStatus: "suspended"
+  });
+  await seedSchoolContext({
+    schoolId: "school-context-invited",
+    schoolName: "Invited Context School",
+    schoolSlug: "invited-context-school",
+    membershipId: "membership-context-invited",
+    membershipStatus: "invited"
+  });
+
+  async function schoolContext(schoolId, cookie = cookieHeader) {
+    return request("/__test/school-context?schoolId=" + encodeURIComponent(schoolId), {
+      headers: {
+        "x-classbridge-test-control": controlToken,
+        ...(cookie ? { cookie } : {})
+      }
+    });
+  }
+
+  const activeSchoolContext = await schoolContext(contextSchoolId);
+  await assertStatus(activeSchoolContext, 200);
+  const activeContext = await activeSchoolContext.json();
+  assert.equal(activeContext.ok, true);
+  assert.equal(activeContext.authUserId, signup.user.id);
+  assert.equal(activeContext.profileId, contextProfileId);
+  assert.equal(activeContext.access.schoolId, contextSchoolId);
+  assert.equal(activeContext.access.role, "teacher");
+
+  const crossSchoolContext = await schoolContext("school-not-linked");
+  await assertStatus(crossSchoolContext, 403);
+  assert.equal((await crossSchoolContext.json()).error, "active_school_membership_required");
+
+  const suspendedSchoolContext = await schoolContext("school-context-suspended");
+  await assertStatus(suspendedSchoolContext, 403);
+  const invitedMembershipContext = await schoolContext("school-context-invited");
+  await assertStatus(invitedMembershipContext, 403);
+
+  const noSessionContext = await schoolContext(contextSchoolId, "");
+  await assertStatus(noSessionContext, 401);
+
   const expireResponse = await request("/__test/expire-session", {
     method: "POST",
     headers: {
@@ -379,7 +483,7 @@ try {
   process.stderr.write(`Local Better Auth D1 integration failed: ${error.stack || error}\n`);
   process.exitCode = 1;
 } finally {
-  if (started || child.exitCode === null) {
+  if (child && (started || child.exitCode === null)) {
     child.kill("SIGTERM");
     await new Promise((resolve) => {
       if (child.exitCode !== null) return resolve();

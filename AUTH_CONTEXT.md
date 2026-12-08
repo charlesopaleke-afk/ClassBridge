@@ -1,6 +1,6 @@
 # ClassBridge — Authenticated School Context
 
-Status: dependency-free request-context adapter implemented and tested; not connected to the deployed Worker.
+Status: real Better Auth session + D1 identity/membership integration passes in the isolated local CI harness. The helper is not connected to the deployed Worker.
 
 ## Identity model
 
@@ -25,11 +25,15 @@ Migration `0006_auth_identity_links.sql` introduces a one-to-one mapping from Be
 - Authentication errors return 401; authorization-store failures return 503.
 - The helper is not a substitute for permission checks or resource-level teacher/parent/student scope checks.
 
+## Local integration evidence
+
+CI run #320 applies application migrations 0001–0008 through Wrangler's local D1 migration runner, then creates the Better Auth 1.7.29 schema in the same temporary local database. It exercises the real Better Auth session API and the D1 identity-link/membership join. Assertions cover an active teacher membership, a school outside the user's membership set, a suspended school, an invited membership, and a request with no session. No production D1 migration is performed.
+
 ## Not yet enabled
 
-- No Better Auth package import or generated auth schema is present.
-- Migration 0006 is committed for review but has not been applied to D1.
+- Better Auth 1.7.29 and its generated auth schema are exercised in the isolated local D1 harness.
+- Migration 0006 is applied only to the isolated local D1 test database; it has not been applied to production D1.
 - No Worker route calls this helper.
 - No sign-in, sign-up, verification or password-reset endpoint is active.
 - No Worker deployment has occurred.
-- The helper must be exercised against the exact Better Auth version and isolated D1 after a package-managed build is available.
+- The local integration suite now applies application migrations 0001–0008 and Better Auth's generated schema to one isolated D1 database, then tests session-to-profile-to-membership resolution. This is not a production migration or deployment.
