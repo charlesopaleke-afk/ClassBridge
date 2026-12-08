@@ -119,6 +119,89 @@ try {
     committedCount: 0
   }, "D1 must roll back every statement when any statement in a batch fails");
 
+  // Inject failures inside actual Better Auth writes using SQLite triggers on
+  // the isolated local D1 database. This characterizes operation-level recovery;
+  // the separate batch probe above does not establish Better Auth atomicity.
+  async function setInsertFault(table, action) {
+    const response = await request("/__test/fault-trigger", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-classbridge-test-control": controlToken
+      },
+      body: JSON.stringify({ table, action })
+    });
+    await assertStatus(response, 200);
+  }
+
+  async function authState(emailAddress) {
+    const response = await request("/__test/auth-state?email=" + encodeURIComponent(emailAddress), {
+      headers: { "x-classbridge-test-control": controlToken }
+    });
+    await assertStatus(response, 200);
+    return response.json();
+  }
+
+  const failureRecovery = {};
+  for (const table of ["account", "session"]) {
+    const failedEmail = `fault-${table}-${Date.now()}@example.invalid`;
+    await setInsertFault(table, "install");
+    const failedSignup = await request("/api/auth/sign-up/email", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Fault Recovery User", email: failedEmail, password: testPassword })
+    });
+    assert.notEqual(failedSignup.status, 200, `injected ${table} insert failure must fail registration`);
+    await setInsertFault(table, "remove");
+
+    const stateAfterFailure = await authState(failedEmail);
+    const expectedPartialState = table === "account"
+      ? { userCount: 1, accountCount: 0, sessionCount: 0 }
+      : { userCount: 1, accountCount: 1, sessionCount: 0 };
+    assert.deepEqual(stateAfterFailure, expectedPartialState,
+      `failed ${table} insert must expose its actual partial-registration state`);
+
+    // Better Auth does not automatically roll back the earlier user/account
+    // writes for this injected failure. A retry must not be described as safe
+    // until the incomplete identity has been explicitly compensated.
+    const retryBeforeCleanup = await request("/api/auth/sign-up/email", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Fault Recovery User", email: failedEmail, password: testPassword })
+    });
+    assert.notEqual(retryBeforeCleanup.status, 200,
+      "retrying an incomplete registration without compensation must not be treated as successful");
+
+    const cleanupResponse = await request("/__test/cleanup-incomplete-signup", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-classbridge-test-control": controlToken
+      },
+      body: JSON.stringify({ email: failedEmail })
+    });
+    await assertStatus(cleanupResponse, 200);
+    assert.equal((await authState(failedEmail)).userCount, 0,
+      "test-only compensation must remove the incomplete identity before retry");
+
+    const retrySignup = await request("/api/auth/sign-up/email", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Fault Recovery User", email: failedEmail, password: testPassword })
+    });
+    await assertStatus(retrySignup, 200);
+    const retryState = await authState(failedEmail);
+    failureRecovery[table] = {
+      firstAttemptStatus: failedSignup.status,
+      stateAfterFailure,
+      retryBeforeCleanupStatus: retryBeforeCleanup.status,
+      retryAfterCleanupStatus: retrySignup.status,
+      stateAfterCleanupRetry: retryState,
+      recovery: "requires explicit compensation; not an automatic Better Auth rollback"
+    };
+    assert.deepEqual(retryState, { userCount: 1, accountCount: 1, sessionCount: 1 });
+  }
+
   const email = `auth-d1-${Date.now()}@example.invalid`;
   const signupResponse = await request("/api/auth/sign-up/email", {
     method: "POST",
@@ -254,6 +337,7 @@ try {
     logout: "revoked session rejected",
     verification: "captured email; expired verification token rejected",
     passwordReset: "captured email; token consumed once; expired reset token rejected",
+    operationFailureRecovery: failureRecovery,
     target: "Wrangler local D1 only; no remote D1 access"
   }, null, 2) + "\n");
 } catch (error) {

@@ -99,6 +99,59 @@ export default {
       return json({ failed, committedCount: Number(result?.count || 0) });
     }
 
+    if (url.pathname === "/__test/fault-trigger") {
+      if (request.method !== "POST" || !authorized(request, env)) return json({ error: "not_found" }, 404);
+      const body = await request.json().catch(() => ({}));
+      const table = body.table;
+      const action = body.action;
+      if (!["account", "session"].includes(table) || !["install", "remove"].includes(action)) {
+        return json({ error: "invalid_fault_request" }, 400);
+      }
+      const trigger = "__test_fail_" + table + "_insert";
+      if (action === "install") {
+        await env.DB.prepare(
+          "CREATE TRIGGER IF NOT EXISTS " + trigger + " BEFORE INSERT ON " + table +
+          " BEGIN SELECT RAISE(ABORT, 'injected " + table + " insert failure'); END"
+        ).run();
+      } else {
+        await env.DB.prepare("DROP TRIGGER IF EXISTS " + trigger).run();
+      }
+      return json({ status: action + "ed", table });
+    }
+
+    if (url.pathname === "/__test/auth-state") {
+      if (request.method !== "GET" || !authorized(request, env)) return json({ error: "not_found" }, 404);
+      const email = url.searchParams.get("email");
+      if (!email || email.length > 254) return json({ error: "invalid_email" }, 400);
+      const user = await env.DB.prepare("SELECT id FROM user WHERE email = ?").bind(email).first();
+      const account = user ? await env.DB.prepare("SELECT COUNT(*) AS count FROM account WHERE userId = ?").bind(user.id).first() : { count: 0 };
+      const session = user ? await env.DB.prepare("SELECT COUNT(*) AS count FROM session WHERE userId = ?").bind(user.id).first() : { count: 0 };
+      return json({
+        userCount: user ? 1 : 0,
+        accountCount: Number(account?.count || 0),
+        sessionCount: Number(session?.count || 0)
+      });
+    }
+
+    if (url.pathname === "/__test/cleanup-incomplete-signup") {
+      if (request.method !== "POST" || !authorized(request, env)) return json({ error: "not_found" }, 404);
+      const body = await request.json().catch(() => ({}));
+      const email = body.email;
+      if (typeof email !== "string" || !email || email.length > 254) {
+        return json({ error: "invalid_email" }, 400);
+      }
+      const user = await env.DB.prepare("SELECT id FROM user WHERE email = ?").bind(email).first();
+      if (!user) return json({ status: "already_absent" });
+      const sessions = await env.DB.prepare("SELECT COUNT(*) AS count FROM session WHERE userId = ?").bind(user.id).first();
+      if (Number(sessions?.count || 0) > 0) {
+        return json({ error: "user_has_sessions" }, 409);
+      }
+      // Test-only compensation in the isolated D1 harness. Never expose this
+      // destructive helper in the production Worker or use it as a live cleanup policy.
+      await env.DB.prepare("DELETE FROM user WHERE id = ?").bind(user.id).run();
+      return json({ status: "incomplete_signup_removed" });
+    }
+
     if (url.pathname === "/__test/expire-session") {
       if (request.method !== "POST" || !authorized(request, env)) return json({ error: "not_found" }, 404);
       const body = await request.json().catch(() => ({}));
