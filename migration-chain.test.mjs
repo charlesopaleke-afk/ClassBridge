@@ -11,7 +11,8 @@ const migrationFiles = [
   '0005_score_edit_stage_guard.sql',
   '0006_auth_identity_links.sql',
   '0007_school_invitations.sql',
-  '0008_invitation_acceptance_guard.sql'
+  '0008_invitation_acceptance_guard.sql',
+  '0009_better_auth_schema.sql'
 ];
 
 function applyMigrations() {
@@ -35,7 +36,8 @@ test('the complete migration chain applies cleanly in order', () => {
     '0005_score_edit_stage_guard',
     '0006_auth_identity_links',
     '0007_school_invitations',
-    '0008_invitation_acceptance_guard'
+    '0008_invitation_acceptance_guard',
+    '0009_better_auth_schema'
   ]);
   assert.equal(db.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);
   assert.equal(db.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
@@ -47,6 +49,7 @@ test('the complete schema contains the expected academic, audit and identity tab
   const db = applyMigrations();
   const tables = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map(row => row.name));
   for (const name of [
+    'user', 'session', 'account', 'verification', 'rateLimit',
     'schools', 'profiles', 'auth_identity_links', 'school_invitations', 'invitation_acceptance_claims', 'invitation_acceptance_checks', 'school_memberships',
     'academic_sessions', 'academic_terms', 'school_levels', 'classes',
     'class_arms', 'subjects', 'students', 'student_enrolments', 'staff',
@@ -146,5 +149,46 @@ test('invitation acceptance rollback sentinel rejects incomplete atomic outcomes
   ).run('passed-guard', 1, 'now');
   db.prepare('DELETE FROM invitation_acceptance_checks WHERE id = ?').run('passed-guard');
   assert.equal(db.prepare('SELECT count(*) AS n FROM invitation_acceptance_checks').get().n, 0);
+  db.close();
+});
+
+test('Better Auth 1.7.29 schema has the generated tables, constraints and lookup indexes', () => {
+  const db = applyMigrations();
+  const tableNames = new Set(db.prepare(
+    "SELECT name FROM sqlite_master WHERE type = 'table'"
+  ).all().map(row => row.name));
+  for (const name of ['user', 'session', 'account', 'verification', 'rateLimit']) {
+    assert.ok(tableNames.has(name), `missing Better Auth table: ${name}`);
+  }
+
+  const userColumns = db.prepare('PRAGMA table_info("user")').all();
+  assert.deepEqual(userColumns.map(column => column.name), [
+    'id', 'name', 'email', 'emailVerified', 'image', 'createdAt', 'updatedAt'
+  ]);
+  const sessionColumns = db.prepare('PRAGMA table_info("session")').all();
+  assert.ok(sessionColumns.some(column => column.name === 'userId' && column.notnull === 1));
+  const accountColumns = db.prepare('PRAGMA table_info("account")').all();
+  assert.ok(accountColumns.some(column => column.name === 'providerId'));
+  assert.ok(accountColumns.some(column => column.name === 'accountId'));
+
+  const uniqueIndexes = (table) => db.prepare(`PRAGMA index_list("${table}")`)
+    .all().filter(index => index.unique).map(index => {
+      const columns = db.prepare(`PRAGMA index_info("${index.name}")`).all();
+      return columns.map(column => column.name).join(',');
+    });
+  assert.ok(uniqueIndexes('user').includes('email'));
+  assert.ok(uniqueIndexes('session').includes('token'));
+  assert.ok(uniqueIndexes('rateLimit').includes('key'));
+
+  const sessionForeignKeys = db.prepare('PRAGMA foreign_key_list("session")').all();
+  assert.ok(sessionForeignKeys.some(key =>
+    key.table === 'user' && key.from === 'userId' && key.to === 'id' && key.on_delete === 'CASCADE'
+  ));
+  const accountForeignKeys = db.prepare('PRAGMA foreign_key_list("account")').all();
+  assert.ok(accountForeignKeys.some(key =>
+    key.table === 'user' && key.from === 'userId' && key.to === 'id' && key.on_delete === 'CASCADE'
+  ));
+
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   db.close();
 });
