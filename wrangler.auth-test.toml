@@ -9,6 +9,7 @@ preview_urls = false
 binding = "DB"
 database_name = "classbridge-auth-integration-local"
 database_id = "00000000-0000-0000-0000-000000000001"
+migrations_dir = "."
 
 [vars]
 BETTER_AUTH_SECRET = "local-integration-secret-only-32-bytes-minimum"
