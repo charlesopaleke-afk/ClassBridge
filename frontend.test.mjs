@@ -46,7 +46,7 @@ test("PWA manifest and service worker use a versioned local app-shell cache", ()
   assert.equal(parsed.display, "standalone");
   assert.equal(parsed.icons.length, 1);
   assert.equal(parsed.icons[0].src, "/icon.svg");
-  assert.match(worker, /classbridge-shell-v4/);
+  assert.match(worker, /classbridge-shell-v5/);
   assert.match(worker, /icon\.svg/);
   assert.match(icon, /<svg[\s>]/);
   assert.match(icon, /viewBox="0 0 512 512"/);
