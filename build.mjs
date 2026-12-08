@@ -2,6 +2,7 @@ import { cp, mkdir, readdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+// Cloudflare Pages preview entrypoint: publish only the allowlisted app shell below.
 const root = path.dirname(fileURLToPath(import.meta.url));
 const output = path.join(root, "dist");
 
