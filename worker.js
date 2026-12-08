@@ -1,5 +1,6 @@
 import { createClassBridgeAuth, handleClassBridgeAuthRequest } from "./auth.mjs";
 import { handleSchoolApiRequest } from "./school-api.mjs";
+import { handleStudentApiRequest } from "./student-api.mjs";
 import { createClassBridgeEmailProvider } from "./email-provider.mjs";
 
 const securityHeaders = {
@@ -102,7 +103,8 @@ export default {
           sendVerificationEmail: email.sendVerificationEmail,
           sendResetPassword: email.sendResetPassword
         });
-        const response = await handleSchoolApiRequest({ request, env, auth });
+        const response = await handleSchoolApiRequest({ request, env, auth }) ??
+          await handleStudentApiRequest({ request, env, auth });
         return response ? secureAuthResponse(response) : respond({ error: "not_found" }, 404);
       } catch {
         return respond({ error: "school_api_unavailable" }, 503);

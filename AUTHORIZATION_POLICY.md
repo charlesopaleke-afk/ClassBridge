@@ -58,7 +58,7 @@ The initial defaults separate teacher entry, leadership review/approval and admi
 - `auth-context.mjs` resolves Better Auth sessions to application profiles through `auth_identity_links`, then checks the selected school's active membership and school status.
 - `result-workflow.mjs` loads active memberships from D1, checks score-entry permission and teacher assignment scope, validates enrolled learners and template components, and commits bounded score batches with result-event and audit-log records in one D1 batch.
 - The school-context, school-read, membership-read and school-update handlers are wired into `worker.js`. They resolve the server session, enforce exact-school active membership and role permissions, validate requests and audit updates.
-- Student, staff, academic and results resource routes are not yet wired as protected Worker endpoints. Resource-scope helpers still require end-to-end route integration and tests before those routes can be released.
+- Student roster and record routes are now wired behind the existing fail-closed authentication and email-delivery gates, with school-scoped authorization and isolated Worker-bound D1 integration coverage. Staff, academic, attendance and results resource routes remain separate milestones.
 
 ## School API release gates
 
@@ -68,8 +68,18 @@ The school API has unit and isolated Worker-bound D1 integration coverage for on
 
 The following remain separate release gates:
 - Independent review and pilot-school approval of the authorization policy.
-- Resource-specific student, staff, academic, attendance, assessment and result route implementation and tenant-isolation testing.
+- Staff, academic, attendance, assessment and result route implementation and tenant-isolation testing.
 - The third independently verified backup.
 - A separately approved production release, including environment review and deployment planning.
 
 No production deployment, remote/production D1 migration or write, secret change, or auth/email feature-flag change is part of this implementation milestone.
+
+
+## Student API implementation status
+
+- `student-api.mjs` implements school-scoped student roster and individual-record routes: bounded pagination, search/status/enrolment filters, create, and update.
+- Every request resolves the authenticated Better Auth session to an active membership in the exact school. Permissions are server-derived; browser-supplied roles, profile IDs, membership IDs and school ownership are rejected.
+- Teachers can read only assigned class/session rosters and currently enrolled students; parent/student roles cannot use the general directory. Parent access remains a separate verified-link workflow.
+- Student creation can include a same-school enrolment in an active/planned session and active class/arm. Admission number and school ownership are immutable on update; there is no hard-delete route.
+- Mutations require an approved HTTPS Origin, enforce a 16 KiB streamed JSON body limit, and batch field-name-only audit records with data writes.
+- Unit tests and isolated Worker-bound D1 integration cover create, roster/detail reads, forged-authority rejection, update and persisted audit evidence. Production auth/email gates remain off.
