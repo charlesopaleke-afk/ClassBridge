@@ -37,6 +37,7 @@ test("PWA manifest and service worker use a versioned local app-shell cache", ()
   const parsed = JSON.parse(manifest);
   assert.equal(parsed.name, "ClassBridge School Portal");
   assert.equal(parsed.display, "standalone");
-  assert.match(worker, /classbridge-shell-v1/);
+  assert.match(worker, /classbridge-shell-v2/);
   assert.match(worker, /APP_SHELL/);
+  assert.match(worker, /report-card-engine\\.mjs/);
 });
