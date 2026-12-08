@@ -1,6 +1,6 @@
 # ClassBridge — Trusted Invitation and Account Linking
 
-Status: invitation schema, creation/revocation services and guarded acceptance are committed. No Worker invitation route, Better Auth package integration or email delivery is enabled.
+Status: invitation schema, creation/revocation services and guarded acceptance are committed. A local-only Worker integration now exercises acceptance with a real Better Auth session and D1 binding. No production invitation route or email delivery is enabled.
 
 ## Identity model
 
@@ -57,11 +57,11 @@ The unique claim closes a race that the original final-state-only sentinel did n
 - forced audit-write suppression, proving the simulated atomic batch rolls back earlier writes when the final sentinel fails; and
 - competing acceptance requests, proving exactly one request succeeds and only one acceptance audit event is retained in the SQLite-backed model.
 
-These tests are stronger than mocked statement-sequence tests, but the adapter implements the transaction boundary itself. A live isolated Cloudflare D1 API batch test has now confirmed rollback after a CHECK failure and one-winner behavior under two concurrent acceptance batches; see `D1_INTEGRATION_RESULTS.md`. This confirms the database-level batch/uniqueness behavior for the SQL sequence, but does not yet exercise the exact Worker `env.DB.batch()` binding, Better Auth session verification, HTTP routing or cookie behavior. Keep the acceptance route disabled until those Worker-level checks pass.
+These tests are stronger than mocked statement-sequence tests, but the adapter implements the transaction boundary itself. A live isolated Cloudflare D1 API batch test confirms rollback after a CHECK failure and one-winner behavior under two concurrent acceptance batches; see `D1_INTEGRATION_RESULTS.md`. CI run #325 now also exercises the acceptance service through the isolated Wrangler Worker: Better Auth validates the session cookie, the handler passes the server-returned verified user to `acceptSchoolInvitation`, and the service uses the real local `env.DB.batch()` binding. An injected audit-write failure rolls back the invitation, claim, identity link, membership activation and audit row; two concurrent requests then produce exactly one success, one claim, one identity link, one active membership and one audit event; replay is rejected. The fixture marks the test user's email verified directly in local D1, so this proves acceptance for an already-verified session, not the successful verification-link round trip. The route and verification fixture exist only in `auth-d1-test-worker.mjs`; keep production invitation routes disabled until email delivery, frontend flow and final release gates are approved.
 
 ## Required production tests
 
-- [x] Live isolated D1 API batch rollback and concurrent-claim tests; repeat through the Worker binding before enabling routes.
+- [x] Live isolated D1 API rollback/concurrency tests and local Worker `env.DB.batch()` rollback/concurrency tests.
 
 - verified correct email accepts a valid invitation once;
 - unverified, mismatched, expired, revoked and reused tokens are rejected;
@@ -87,6 +87,6 @@ Parent-to-student links are a separate verification workflow. Accepting a school
 
 ## Current release boundary
 
-Migrations 0006, 0007 and 0008 define identity mapping, invitation records and guarded acceptance; none is applied remotely. Better Auth is not installed or wired. No invitation Worker routes or email delivery are enabled. The frontend remains a synthetic in-memory preview.
+Migrations 0006, 0007 and 0008 define identity mapping, invitation records and guarded acceptance; they are applied only in isolated tests, not remotely. Better Auth 1.7.29 is pinned and exercised by the local integration harness, but production Worker routes remain disabled. No invitation email delivery is enabled. The frontend remains a synthetic in-memory preview.
 
 Before applying migrations or exposing routes, ClassBridge still needs a durable encrypted D1 backup in the dedicated R2 bucket, an independently verified isolated restore, a reproducible package-managed Worker build, Better Auth schema review and live Cloudflare D1 transaction/concurrency tests.
