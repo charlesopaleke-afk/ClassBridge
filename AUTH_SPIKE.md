@@ -145,3 +145,15 @@ All email messages remain captured in the isolated local D1 outbox. No external 
 - Added `EMAIL_PROVIDER.md` with the intended runtime wiring and later setup requirements.
 - `RESEND_API_KEY` and `RESEND_FROM_EMAIL` are read only when a message is sent. No API key, sender address, domain, Worker secret, or production route is configured by this change.
 - The connected Resend account currently has no sending domains. This does not block adapter implementation or automated tests. Real delivery remains disabled until a sender domain is verified and release gates are approved.
+
+
+## Release-gate reconciliation — 2026-12-08
+
+- The newest encrypted backup archive (`20261207T161915Z`) passed independent isolated restore in GitHub Actions run `48053513494`.
+- The restore was performed in a newly created empty D1 database, not production. It restored 26 tables and migrations 0001–0003; an independent query confirmed zero foreign-key violations.
+- Three encrypted archive/manifest pairs are retained in the private R2 bucket. The third-archive/restore prerequisite is now satisfied.
+- Production D1 remains at migrations 0001–0003. Migrations 0004–0008 remain unapplied to production.
+- PR #24's Resend adapter is merged and CI passes, but the connected Resend account has no verified sending domain. No Resend runtime secret or sender address is configured; real email remains disabled.
+- `worker.js` still exposes only the minimal root and health endpoints. It does not import Better Auth or expose authentication routes. No auth secret is configured for production.
+- The latest main CI run (#334, commit `6fae2321e4dcb796703c7c5403798e348c9ff3e4`) passed dependency installation, non-deploying Worker build, tests and security checks.
+- This checkpoint records evidence only. It does not authorize production migrations, Worker deployment, live email or authentication activation. Remaining work includes a reviewed production migration execution plan, verified sender domain and secure runtime configuration, protected-route wiring and end-to-end authorization/resource-scope validation.
