@@ -175,6 +175,25 @@ try {
     assert.deepEqual(retryState, { userCount: 1, accountCount: 1, sessionCount: 1 });
   }
 
+  // Two concurrent signups for the same address must never let the losing
+  // request's compensation delete the winning request's identity.
+  const concurrentEmail = `auth-d1-concurrent-${Date.now()}@example.invalid`;
+  const concurrentAttempts = await Promise.all([1, 2].map(() => request("/api/auth/sign-up/email", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Concurrent Signup User", email: concurrentEmail, password: testPassword })
+  })));
+  const successfulConcurrentAttempts = concurrentAttempts.filter((response) => response.status === 200);
+  assert.equal(successfulConcurrentAttempts.length, 1,
+    `exactly one concurrent signup should win; received ${concurrentAttempts.map((response) => response.status).join(", ")}`);
+  const concurrentState = await authState(concurrentEmail);
+  assert.deepEqual(concurrentState, { userCount: 1, accountCount: 1, sessionCount: 1 },
+    "losing concurrent signup compensation must not delete the winning identity");
+  failureRecovery.concurrentDuplicate = {
+    statuses: concurrentAttempts.map((response) => response.status),
+    finalState: concurrentState
+  };
+
   const email = `auth-d1-${Date.now()}@example.invalid`;
   const signupResponse = await request("/api/auth/sign-up/email", {
     method: "POST",
