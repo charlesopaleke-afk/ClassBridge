@@ -5,6 +5,7 @@ import { acceptSchoolInvitation } from "./invitation-acceptance.mjs";
 import { hashInvitationSecret } from "./invitation-security.mjs";
 import { createSchoolForVerifiedUser } from "./school-onboarding.mjs";
 import { handleSchoolApiRequest } from "./school-api.mjs";
+import { handleStudentApiRequest } from "./student-api.mjs";
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), {
   status,
@@ -57,6 +58,14 @@ export default {
       const apiPath = "/api/schools" + url.pathname.slice("/__test/school-api".length);
       const apiRequest = new Request(new URL(apiPath + url.search, request.url), request);
       const response = await handleSchoolApiRequest({ request: apiRequest, env, auth });
+      return response || json({ error: "not_found" }, 404);
+    }
+
+    if (url.pathname === "/__test/student-api" || url.pathname.startsWith("/__test/student-api/")) {
+      if (!authorized(request, env)) return json({ error: "not_found" }, 404);
+      const apiPath = url.pathname.slice("/__test/student-api".length) || "/";
+      const apiRequest = new Request(new URL(apiPath + url.search, request.url), request);
+      const response = await handleStudentApiRequest({ request: apiRequest, env, auth });
       return response || json({ error: "not_found" }, 404);
     }
 
