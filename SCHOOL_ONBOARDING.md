@@ -47,4 +47,17 @@ Mutations require an allowed HTTPS Origin, reject unknown/authority fields, cap 
 - Test-only endpoints exist only in `auth-d1-test-worker.mjs`; they are not part of `worker.js`.
 - No production deployment, remote/production D1 migration or write, secret change, or feature-flag change is part of this milestone.
 
-Student, staff, attendance, academics, assessment and results APIs remain separate future implementation milestones. Each needs its own resource-level authorization and tenant-isolation tests before release.
+Staff, attendance, academics, assessment and results APIs remain separate future implementation milestones. Each needs its own resource-level authorization and tenant-isolation tests before release.
+
+
+## Student management API (implemented; release-gated)
+
+The Worker now routes these school-scoped endpoints through `student-api.mjs`:
+- `GET /api/schools/:schoolId/students` — paginated roster (maximum 100), with optional status/search and session/class/arm filters.
+- `GET /api/schools/:schoolId/students/:studentId` — reads one student; teacher access is checked against the student's current enrolment and assignment.
+- `POST /api/schools/:schoolId/students` — creates a student and can optionally enrol them in an active/planned same-school session and active class/arm.
+- `PATCH /api/schools/:schoolId/students/:studentId` — updates permitted personal fields and lifecycle status. Admission number and school ownership are immutable; no hard-delete route exists.
+
+School admin/principal roles can manage student records; school admin, principal and head teacher roles can read them. Teachers are limited to assigned class/session rosters. Parent/student roles are denied the general directory. Mutations require an approved HTTPS Origin, cap JSON bodies at 16 KiB, and write field-name-only audit metadata in the same D1 batch as the change.
+
+These routes remain unreachable until the independent authentication and email-delivery release switches and valid Resend configuration are explicitly enabled. No production deployment or remote D1 change is part of this implementation.

@@ -700,6 +700,83 @@ try {
     rollbackState: rolledBackOnboardingState
   };
 
+  // Exercise tenant-scoped student creation, roster reads, updates and audit
+  // writes through the test-only Worker using the actual isolated D1 binding.
+  const studentApi = (path, options = {}) => request("/__test/student-api" + path, {
+    ...options,
+    headers: {
+      "x-classbridge-test-control": controlToken,
+      cookie: inviteeCookie,
+      ...(options.headers || {})
+    }
+  });
+  const studentSchoolId = onboardedSchool.school.id;
+  const studentCreateResponse = await studentApi("/schools/" + encodeURIComponent(studentSchoolId) + "/students", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      admissionNumber: "BFA-INT-001",
+      firstName: "Integration",
+      middleName: "Student",
+      lastName: "Record",
+      dateOfBirth: "2015-04-10"
+    })
+  });
+  await assertStatus(studentCreateResponse, 201);
+  const createdStudent = (await studentCreateResponse.json()).student;
+  assert.equal(createdStudent.admission_number, "BFA-INT-001");
+  assert.equal(createdStudent.first_name, "Integration");
+
+  const studentRosterResponse = await studentApi("/schools/" + encodeURIComponent(studentSchoolId) + "/students?limit=20");
+  await assertStatus(studentRosterResponse, 200);
+  const studentRoster = await studentRosterResponse.json();
+  assert.ok(studentRoster.students.some((row) => row.id === createdStudent.id));
+
+  const studentReadResponse = await studentApi("/schools/" + encodeURIComponent(studentSchoolId) + "/students/" + encodeURIComponent(createdStudent.id));
+  await assertStatus(studentReadResponse, 200);
+  assert.equal((await studentReadResponse.json()).student.id, createdStudent.id);
+
+  const forgedStudentResponse = await studentApi("/schools/" + encodeURIComponent(studentSchoolId) + "/students", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      admissionNumber: "BFA-INT-002", firstName: "Forged", lastName: "Role",
+      role: "school_admin", schoolId: "another-school"
+    })
+  });
+  await assertStatus(forgedStudentResponse, 400);
+
+  const studentUpdateResponse = await studentApi("/schools/" + encodeURIComponent(studentSchoolId) + "/students/" + encodeURIComponent(createdStudent.id), {
+    method: "PATCH",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ firstName: "Updated Integration" })
+  });
+  await assertStatus(studentUpdateResponse, 200);
+  assert.equal((await studentUpdateResponse.json()).student.first_name, "Updated Integration");
+
+  const studentAuditResponse = await request("/__test/student-api-audit?schoolId=" + encodeURIComponent(studentSchoolId), {
+    headers: { "x-classbridge-test-control": controlToken }
+  });
+  await assertStatus(studentAuditResponse, 200);
+  const studentAudit = await studentAuditResponse.json();
+  assert.equal(studentAudit.count, 2, "student create and update must each persist one audit event");
+  for (const event of studentAudit.events) {
+    assert.ok(event.action === "student.created" || event.action === "student.updated");
+    const metadata = JSON.parse(event.metadata_json);
+    assert.ok(Array.isArray(metadata.fields));
+    assert.equal(JSON.stringify(metadata).includes("Integration"), false,
+      "audit metadata must contain field names, not submitted student values");
+  }
+
+  const studentApiEvidence = {
+    createStatus: studentCreateResponse.status,
+    rosterStatus: studentRosterResponse.status,
+    readStatus: studentReadResponse.status,
+    forgedAuthorityStatus: forgedStudentResponse.status,
+    updateStatus: studentUpdateResponse.status,
+    auditCount: studentAudit.count
+  };
+
   const resetRequest = await request("/api/auth/request-password-reset", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -812,6 +889,7 @@ try {
     invitationAcceptance: invitationAcceptanceEvidence,
     schoolOnboarding: schoolOnboardingEvidence,
     schoolApi: schoolApiEvidence,
+    studentApi: studentApiEvidence,
     target: "Wrangler local D1 only; no remote D1 access"
   }, null, 2) + "\n");
 } catch (error) {
