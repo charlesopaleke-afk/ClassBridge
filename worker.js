@@ -80,7 +80,7 @@ export default {
       }
     }
 
-    if (url.pathname.startsWith("/api/schools/")) {
+    if (url.pathname === "/api/schools" || url.pathname.startsWith("/api/schools/")) {
       if (env?.CLASSBRIDGE_AUTH_ENABLED !== "true") {
         return respond({ error: "not_found" }, 404);
       }
