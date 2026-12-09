@@ -298,38 +298,143 @@ function renderSchools(user, schools) {
 }
 
 async function loadStudents(schoolId, school) {
-  showPage(portalShell(`
-    <div class="auth-intro"><p class="auth-eyebrow">SCHOOL WORKSPACE</p><h1>${escapeHTML(school?.name || "School")}</h1><p>Loading student register…</p></div>
-  `));
-  const result = await api("/api/schools/" + encodeURIComponent(schoolId) + "/students?limit=50&offset=0");
-  if (!result.response.ok) {
-    renderUnavailable(result.response.status === 403
-      ? "Your current role does not have permission to view the student register."
-      : "The student register is temporarily unavailable.");
-    return;
-  }
-  const students = Array.isArray(result.body.students) ? result.body.students : [];
+  const canManageStudents = ["school_admin", "principal"].includes(school?.role);
   showPage(portalShell(`
     <div class="auth-intro">
       <p class="auth-eyebrow">SCHOOL WORKSPACE · ${escapeHTML(school?.role?.replaceAll("_", " ") || "")}</p>
       <h1>${escapeHTML(school?.name || "School")}</h1>
-      <p>Student register · First 50 records</p>
+      <p>Loading the live student register from your school's database…</p>
+    </div>
+  `));
+  const load = async () => {
+    const result = await api("/api/schools/" + encodeURIComponent(schoolId) + "/students?limit=50&offset=0");
+    if (!result.response.ok) {
+      renderUnavailable(result.response.status === 403
+        ? "Your current role does not have permission to view the student register."
+        : "The student register is temporarily unavailable.");
+      return null;
+    }
+    return Array.isArray(result.body.students) ? result.body.students : [];
+  };
+  let students = await load();
+  if (!students) return;
+
+  const render = () => {
+    const query = document.getElementById("studentSearch")?.value.trim().toLowerCase() || "";
+    const visible = students.filter(student => [
+      student.admission_number, student.first_name, student.middle_name, student.last_name
+    ].filter(Boolean).join(" ").toLowerCase().includes(query));
+    const rows = visible.map(student => `
+      <tr>
+        <td>${escapeHTML(student.admission_number)}</td>
+        <td>${escapeHTML([student.first_name, student.middle_name, student.last_name].filter(Boolean).join(" "))}</td>
+        <td>${student.date_of_birth ? escapeHTML(new Date(student.date_of_birth + "T00:00:00").toLocaleDateString("en-GB")) : "—"}</td>
+        <td><span class="connected-status">${escapeHTML(student.status)}</span></td>
+      </tr>`).join("");
+    const body = document.getElementById("liveStudentRows");
+    const empty = document.getElementById("liveStudentEmpty");
+    if (body) body.innerHTML = rows;
+    if (empty) empty.hidden = visible.length > 0;
+    const count = document.getElementById("liveStudentCount");
+    if (count) count.textContent = `${visible.length} shown · ${students.length} loaded from D1 (maximum 50 in this view)`;
+  };
+
+  showPage(portalShell(`
+    <div class="auth-intro">
+      <p class="auth-eyebrow">SCHOOL WORKSPACE · ${escapeHTML(school?.role?.replaceAll("_", " ") || "")}</p>
+      <h1>${escapeHTML(school?.name || "School")}</h1>
+      <p>Live student register · Records are read from your school's D1 database.</p>
     </div>
     <div class="connected-toolbar">
-      <span>${students.length} student record${students.length === 1 ? "" : "s"}</span>
+      <span id="liveStudentCount">${students.length} student record${students.length === 1 ? "" : "s"} loaded</span>
       <button type="button" class="auth-link" id="changeSchool">Change school</button>
     </div>
-    ${students.length ? `
-      <div class="connected-table-wrap"><table class="connected-table">
-        <thead><tr><th>Admission no.</th><th>Student</th><th>Status</th></tr></thead>
-        <tbody>${students.map(student => `
-          <tr><td>${escapeHTML(student.admission_number)}</td>
-          <td>${escapeHTML([student.first_name, student.middle_name, student.last_name].filter(Boolean).join(" "))}</td>
-          <td><span class="connected-status">${escapeHTML(student.status)}</span></td></tr>`).join("")}</tbody>
-      </table></div>` : '<div class="auth-empty">No student records have been added to this school yet.</div>'}
-    <p class="auth-hint">This connected preview is read-only. Student registration and other write actions will be enabled after the school setup and permissions workflow is validated.</p>
+    <label class="auth-search-label">Search students
+      <input id="studentSearch" type="search" placeholder="Name or admission number" autocomplete="off">
+    </label>
+    ${canManageStudents ? `
+      <details class="live-student-create">
+        <summary>＋ Register a student</summary>
+        <form id="liveStudentForm" class="auth-form">
+          <label>Admission number<input name="admissionNumber" maxlength="40" required placeholder="e.g. BFA/2026/001"></label>
+          <div class="auth-form-row">
+            <label>First name<input name="firstName" maxlength="80" required autocomplete="given-name"></label>
+            <label>Last name<input name="lastName" maxlength="80" required autocomplete="family-name"></label>
+          </div>
+          <label>Middle name <span class="auth-optional">Optional</span><input name="middleName" maxlength="80" autocomplete="additional-name"></label>
+          <label>Date of birth <span class="auth-optional">Optional</span><input name="dateOfBirth" type="date" max="${new Date().toISOString().slice(0, 10)}"></label>
+          <p class="auth-hint">This creates the learner's permanent student record in this school's database. Class placement and session enrolment will be added through the academic setup workflow.</p>
+          <p class="auth-message" data-auth-message role="alert" hidden></p>
+          <button class="auth-submit" type="submit">Save student record</button>
+        </form>
+      </details>` : ""}
+    <div class="connected-table-wrap">
+      <table class="connected-table">
+        <thead><tr><th>Admission no.</th><th>Student</th><th>Date of birth</th><th>Status</th></tr></thead>
+        <tbody id="liveStudentRows"></tbody>
+      </table>
+    </div>
+    <div class="auth-empty" id="liveStudentEmpty" hidden>No matching student records. Register a learner or change your search.</div>
+    <p class="auth-hint">This register is connected to the authenticated school API. Access is checked against your active school membership on every request.</p>
     <button type="button" class="auth-link auth-signout" id="signOut">Sign out</button>
   `));
+  render();
+  document.getElementById("studentSearch").addEventListener("input", render);
+
+  document.getElementById("liveStudentForm")?.addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (!form.reportValidity()) return;
+    const data = new FormData(form);
+    const payload = {
+      admissionNumber: String(data.get("admissionNumber") || "").trim(),
+      firstName: String(data.get("firstName") || "").trim(),
+      lastName: String(data.get("lastName") || "").trim()
+    };
+    const middleName = String(data.get("middleName") || "").trim();
+    const dateOfBirth = String(data.get("dateOfBirth") || "").trim();
+    if (middleName) payload.middleName = middleName;
+    if (dateOfBirth) payload.dateOfBirth = dateOfBirth;
+    const button = form.querySelector(".auth-submit");
+    button.disabled = true;
+    button.textContent = "Saving to school database…";
+    const messageNode = form.querySelector("[data-auth-message]");
+    try {
+      const result = await api("/api/schools/" + encodeURIComponent(schoolId) + "/students", {
+        method: "POST",
+        body: payload
+      });
+      if (!result.response.ok) {
+        const text = result.body?.error === "permission_denied"
+          ? "Your role cannot register students."
+          : result.response.status === 409
+            ? "That admission number is already in use, or the record could not be saved."
+            : result.response.status === 400
+              ? "Check the student details and date of birth, then try again."
+              : "The student record could not be saved. Please try again.";
+        messageNode.textContent = text;
+        messageNode.className = "auth-message error";
+        messageNode.hidden = false;
+        return;
+      }
+      const saved = result.body?.student;
+      if (saved) students.unshift(saved);
+      form.reset();
+      messageNode.hidden = true;
+      document.querySelector(".live-student-create")?.removeAttribute("open");
+      render();
+      const count = document.getElementById("liveStudentCount");
+      if (count) count.textContent = "Student saved successfully · " + students.length + " records loaded";
+    } catch {
+      messageNode.textContent = "We could not reach ClassBridge. Check your connection and try again.";
+      messageNode.className = "auth-message error";
+      messageNode.hidden = false;
+    } finally {
+      button.disabled = false;
+      button.textContent = "Save student record";
+    }
+  });
+
   document.getElementById("changeSchool").addEventListener("click", async () => {
     const current = await api("/api/me/schools");
     if (current.response.ok) {
