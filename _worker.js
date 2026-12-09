@@ -4,8 +4,9 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    // Keep API traffic on the Pages origin. The browser therefore uses a
-    // same-origin, HttpOnly session cookie instead of a third-party cookie.
+    // Preview deployments set API_ORIGIN to the isolated staging Worker.
+    // Production keeps the production API origin unless separately configured.
+    // Keep API traffic on the Pages origin so session cookies remain same-origin.
     if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
       const apiOrigin = typeof env?.API_ORIGIN === "string" && env.API_ORIGIN.trim() !== ""
         ? env.API_ORIGIN.trim()
