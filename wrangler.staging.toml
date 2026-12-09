@@ -1,0 +1,24 @@
+name = "classbridge-api-staging"
+main = "worker.js"
+compatibility_date = "2026-12-05"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "classbridge-staging-db"
+database_id = "f5be5536-36f8-4b2e-a864-22e0f6a8dc30"
+
+[vars]
+CLASSBRIDGE_AUTH_ENABLED = "false"
+CLASSBRIDGE_EMAIL_DELIVERY_ENABLED = "false"
+BETTER_AUTH_URL = "https://f6bf56ee.classbridge-preview.pages.dev"
+BETTER_AUTH_TRUSTED_ORIGINS = "https://f6bf56ee.classbridge-preview.pages.dev"
+
+[observability]
+enabled = true
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+persist = true

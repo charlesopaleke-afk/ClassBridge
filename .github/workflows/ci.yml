@@ -40,5 +40,21 @@ jobs:
       - name: Build Worker without deploying
         run: npm run worker:build
 
+      - name: Build isolated staging API Worker without deploying
+        run: npm exec --yes --package=wrangler@4.171.0 -- wrangler deploy --dry-run --outdir .wrangler-staging-build --config wrangler.staging.toml
+
+      - name: Upload isolated staging Worker bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: classbridge-api-staging-bundle
+          path: .wrangler-staging-build/worker.js
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 7
+
+      - name: Remove generated build artifacts before source security scan
+        run: rm -rf .wrangler-build .wrangler-staging-build
+
       - name: Run complete test and security suite
         run: npm run test:all
+
