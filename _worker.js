@@ -8,7 +8,9 @@ export default {
     // same-origin, HttpOnly session cookie instead of a third-party cookie.
     if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
       const apiOrigin = typeof env?.API_ORIGIN === "string" && env.API_ORIGIN.trim() !== ""
-        ? env.API_ORIGIN.trim()\n        : DEFAULT_API_ORIGIN;\n      const target = new URL(url.pathname + url.search, apiOrigin);
+        ? env.API_ORIGIN.trim()
+        : DEFAULT_API_ORIGIN;
+      const target = new URL(url.pathname + url.search, apiOrigin);
       const upstreamRequest = new Request(target, request);
       try {
         return await fetch(upstreamRequest);
