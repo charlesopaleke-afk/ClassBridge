@@ -58,9 +58,3 @@ jobs:
       - name: Run complete test and security suite
         run: npm run test:all
 
-      - name: Deploy isolated staging API Worker
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'fix/frontend-module-syntax-20261208'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLASSBRIDGE_CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: 75ace7fc5e909a13b22abc2fa3fbe69d
-        run: npm exec --yes --package=wrangler@4.171.0 -- wrangler deploy --config wrangler.staging.toml
