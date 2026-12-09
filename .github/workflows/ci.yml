@@ -49,6 +49,7 @@ jobs:
           name: classbridge-api-staging-bundle
           path: .wrangler-staging-build/
           if-no-files-found: error
+          include-hidden-files: true
           retention-days: 7
 
       - name: Run complete test and security suite
