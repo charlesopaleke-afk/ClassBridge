@@ -76,3 +76,37 @@ export function ordinal(n) {
   if (rem100 >= 11 && rem100 <= 13) return `${n}th`;
   return `${n}${({ 1: "st", 2: "nd", 3: "rd" })[n % 10] ?? "th"}`;
 }
+
+/**
+ * Subjects commonly taught in Nigerian schools. `level` is the school level
+ * the subject is restricted to, or null when it is taught across levels.
+ * Schools can add, rename or deactivate any of these after setup.
+ */
+export const DEFAULT_SUBJECTS = Object.freeze([
+  { code: "ENG", name: "English Language", level: null },
+  { code: "MTH", name: "Mathematics", level: null },
+  { code: "CIV", name: "Civic Education", level: null },
+  { code: "CRS", name: "Christian Religious Studies", level: null },
+  { code: "IRS", name: "Islamic Religious Studies", level: null },
+  { code: "YOR", name: "Yoruba Language", level: null },
+  { code: "IGB", name: "Igbo Language", level: null },
+  { code: "HAU", name: "Hausa Language", level: null },
+  { code: "CMP", name: "Computer Studies", level: null },
+  { code: "PHE", name: "Physical and Health Education", level: null },
+  { code: "CCA", name: "Cultural and Creative Arts", level: null },
+  { code: "AGR", name: "Agricultural Science", level: null },
+  { code: "BSC", name: "Basic Science", level: "Primary" },
+  { code: "SOS", name: "Social Studies", level: "Primary" },
+  { code: "BST", name: "Basic Technology", level: "JSS" },
+  { code: "BUS", name: "Business Studies", level: "JSS" },
+  { code: "HEC", name: "Home Economics", level: "JSS" },
+  { code: "BIO", name: "Biology", level: "SSS" },
+  { code: "CHM", name: "Chemistry", level: "SSS" },
+  { code: "PHY", name: "Physics", level: "SSS" },
+  { code: "FMT", name: "Further Mathematics", level: "SSS" },
+  { code: "LIT", name: "Literature in English", level: "SSS" },
+  { code: "GOV", name: "Government", level: "SSS" },
+  { code: "ECO", name: "Economics", level: "SSS" },
+  { code: "GEO", name: "Geography", level: "SSS" },
+  { code: "ACC", name: "Financial Accounting", level: "SSS" }
+]);

@@ -1,6 +1,7 @@
 import { createClassBridgeAuth, handleClassBridgeAuthRequest } from "./auth.mjs";
 import { handleSchoolApiRequest } from "./school-api.mjs";
 import { handleStudentApiRequest } from "./student-api.mjs";
+import { handleAcademicsApiRequest } from "./academics-api.mjs";
 import { handleMySchoolsApiRequest } from "./my-schools-api.mjs";
 import { createClassBridgeEmailProvider } from "./email-provider.mjs";
 
@@ -106,6 +107,7 @@ export default {
         });
         const response = await handleSchoolApiRequest({ request, env, auth }) ??
           await handleStudentApiRequest({ request, env, auth }) ??
+          await handleAcademicsApiRequest({ request, env, auth }) ??
           await handleMySchoolsApiRequest({ request, env, auth });
         return response ? secureAuthResponse(response) : respond({ error: "not_found" }, 404);
       } catch {
