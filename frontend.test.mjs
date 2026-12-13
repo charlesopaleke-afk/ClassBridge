@@ -74,3 +74,11 @@ test("authenticated preview portal uses same-origin API routes and keeps API res
   assert.ok(pagesWorker.includes("classbridge-api.charlesopaleke.workers.dev"));
   assert.ok(pagesWorker.includes("env.ASSETS.fetch"));
 });
+
+test("connected workspace can load classes and subjects and run the Nigerian setup", () => {
+  assert.ok(authPortal.includes('"/classes"') && authPortal.includes('"/subjects"'));
+  assert.ok(authPortal.includes('"/academic-setup"'));
+  // Setup is offered only to roles that can manage academics; every API value is escaped.
+  assert.match(authPortal, /MANAGER_ROLES = new Set\(\["school_admin", "principal"\]\)/);
+  assert.doesNotMatch(authPortal, /\$\{(?:item|arm|school)\.(?:name|level|code)\}/);
+});

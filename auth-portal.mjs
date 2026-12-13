@@ -317,7 +317,7 @@ async function loadStudents(schoolId, school) {
     </div>
     <div class="connected-toolbar">
       <span>${students.length} student record${students.length === 1 ? "" : "s"}</span>
-      <button type="button" class="auth-link" id="changeSchool">Change school</button>
+      <span><button type="button" class="auth-link" id="openClasses">Classes &amp; subjects</button> · <button type="button" class="auth-link" id="changeSchool">Change school</button></span>
     </div>
     ${students.length ? `
       <div class="connected-table-wrap"><table class="connected-table">
@@ -330,6 +330,7 @@ async function loadStudents(schoolId, school) {
     <p class="auth-hint">This connected preview is read-only. Student registration and other write actions will be enabled after the school setup and permissions workflow is validated.</p>
     <button type="button" class="auth-link auth-signout" id="signOut">Sign out</button>
   `));
+  document.getElementById("openClasses").addEventListener("click", () => loadClasses(schoolId, school));
   document.getElementById("changeSchool").addEventListener("click", async () => {
     const current = await api("/api/me/schools");
     if (current.response.ok) {
@@ -338,6 +339,82 @@ async function loadStudents(schoolId, school) {
     }
   });
   document.getElementById("signOut").addEventListener("click", signOut);
+}
+
+const MANAGER_ROLES = new Set(["school_admin", "principal"]);
+
+async function loadClasses(schoolId, school, notice = "") {
+  const base = "/api/schools/" + encodeURIComponent(schoolId);
+  showPage(portalShell(`
+    <div class="auth-intro"><p class="auth-eyebrow">SCHOOL WORKSPACE</p><h1>${escapeHTML(school?.name || "School")}</h1><p>Loading classes and subjects…</p></div>
+  `));
+  const [classes, subjects] = await Promise.all([api(base + "/classes"), api(base + "/subjects")]);
+  if (!classes.response.ok || !subjects.response.ok) {
+    renderUnavailable(classes.response.status === 403
+      ? "Your current role does not have permission to view classes and subjects."
+      : "Classes and subjects are temporarily unavailable.");
+    return;
+  }
+  const classList = Array.isArray(classes.body.classes) ? classes.body.classes : [];
+  const subjectList = Array.isArray(subjects.body.subjects) ? subjects.body.subjects : [];
+  const canManage = MANAGER_ROLES.has(school?.role);
+  const needsSetup = !classList.length && !subjectList.length;
+  showPage(portalShell(`
+    <div class="auth-intro">
+      <p class="auth-eyebrow">CLASSES &amp; SUBJECTS</p>
+      <h1>${escapeHTML(school?.name || "School")}</h1>
+      <p>${classList.length} class${classList.length === 1 ? "" : "es"} · ${subjectList.length} subject${subjectList.length === 1 ? "" : "s"}</p>
+    </div>
+    ${notice ? `<p class="auth-message success" role="status">${escapeHTML(notice)}</p>` : ""}
+    <div class="connected-toolbar">
+      <button type="button" class="auth-link" id="backToStudents">‹ Student register</button>
+      <button type="button" class="auth-link" id="signOut">Sign out</button>
+    </div>
+    ${needsSetup ? `
+      <div class="auth-empty">
+        <p>${canManage
+          ? "This school has no classes or subjects yet. Set up the standard Nigerian structure in one step: Nursery 1–3, Primary 1–6, JSS 1–3 and SSS 1–3 (each with arm A), a standard subject list, and the current academic session with its three terms. You can edit everything afterwards."
+          : "No classes or subjects have been set up yet. A school administrator or principal can do this."}</p>
+        ${canManage ? '<button class="auth-submit" type="button" id="runSetup">Set up Nigerian school structure</button>' : ""}
+        <p class="auth-message" data-auth-message role="alert" hidden></p>
+      </div>` : `
+      <div class="connected-table-wrap"><table class="connected-table">
+        <thead><tr><th>Level</th><th>Class</th><th>Arms</th></tr></thead>
+        <tbody>${classList.map(item => `
+          <tr><td>${escapeHTML(item.level)}</td><td>${escapeHTML(item.name)}</td>
+          <td>${(item.arms || []).map(arm => `<span class="connected-status">${escapeHTML(arm.name)}</span>`).join(" ") || "—"}</td></tr>`).join("")}</tbody>
+      </table></div>
+      <div class="connected-table-wrap"><table class="connected-table">
+        <thead><tr><th>Code</th><th>Subject</th><th>Level</th></tr></thead>
+        <tbody>${subjectList.map(item => `
+          <tr><td>${escapeHTML(item.code || "—")}</td><td>${escapeHTML(item.name)}</td><td>${escapeHTML(item.level || "All levels")}</td></tr>`).join("")}</tbody>
+      </table></div>
+      <p class="auth-hint">Adding and editing individual classes, arms and subjects is available through the API and will be added to this screen next.</p>`}
+  `));
+  document.getElementById("backToStudents").addEventListener("click", () => loadStudents(schoolId, school));
+  document.getElementById("signOut").addEventListener("click", signOut);
+  document.getElementById("runSetup")?.addEventListener("click", async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    button.textContent = "Setting up…";
+    try {
+      const result = await api(base + "/academic-setup", { method: "POST", body: {} });
+      if (!result.response.ok) {
+        message(result.response.status === 403
+          ? "Only a school administrator or principal can run this setup."
+          : "Setup could not be completed. Please try again.");
+        return;
+      }
+      await loadClasses(schoolId, school, "School structure created for the " + result.body.academicSession + " academic session.");
+    } catch {
+      message("We could not reach ClassBridge. Please try again.");
+    } finally {
+      if (document.body.contains(button)) {
+        button.disabled = false;
+        button.textContent = "Set up Nigerian school structure";
+      }
+    }
+  });
 }
 
 async function initialize() {
