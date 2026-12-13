@@ -52,3 +52,4 @@ classbridge-db*.manifest.json
 # Wrangler build output
 .wrangler/
 .wrangler-build/
+.wrangler-staging-build/

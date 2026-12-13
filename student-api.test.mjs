@@ -178,3 +178,27 @@ test("D1 failures do not expose internal error details", async () => {
   assert.equal(response.status, 503);
   assert.equal((await response.text()).includes("private database failure"), false);
 });
+
+test("student search escapes LIKE wildcards and declares an escape character", async () => {
+  const ctx = setup();
+  const response = await handleStudentApiRequest({
+    request: ctx.request("/api/schools/school-a/students?search=" + encodeURIComponent("50%_a\\b")),
+    env: ctx.env, auth: ctx.auth
+  });
+  assert.equal(response.status, 200);
+  const call = ctx.calls.find((entry) => entry.sql?.includes("FROM students st WHERE"));
+  assert.match(call.sql, /LIKE \? ESCAPE '\\'/);
+  assert.equal(call.args[1], "%50\\%\\_a\\\\b%");
+});
+
+test("student list rejects non-numeric pagination instead of passing NaN to D1", async () => {
+  for (const query of ["limit=abc", "offset=-1", "limit=1.5", "offset=NaN"]) {
+    const ctx = setup();
+    const response = await handleStudentApiRequest({
+      request: ctx.request("/api/schools/school-a/students?" + query),
+      env: ctx.env, auth: ctx.auth
+    });
+    assert.equal(response.status, 400, query);
+    assert.equal((await response.json()).error, "invalid_pagination");
+  }
+});
