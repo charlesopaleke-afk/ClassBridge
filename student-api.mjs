@@ -144,8 +144,14 @@ export async function handleStudentApiRequest({ request, env, auth }) {
       const armId = params.get("classArmId");
       const status = params.get("status");
       const search = params.get("search");
-      const limit = Math.min(Math.max(Number(params.get("limit") || 50), 1), 100);
-      const offset = Math.max(Number(params.get("offset") || 0), 0);
+      const rawLimit = params.get("limit");
+      const rawOffset = params.get("offset");
+      if ((rawLimit !== null && !/^\d{1,9}$/.test(rawLimit)) ||
+          (rawOffset !== null && !/^\d{1,9}$/.test(rawOffset))) {
+        return json({ error: "invalid_pagination" }, 400);
+      }
+      const limit = Math.min(Math.max(rawLimit === null ? 50 : Number(rawLimit), 1), 100);
+      const offset = rawOffset === null ? 0 : Number(rawOffset);
       if (result.context.access.role === "teacher" &&
           !(await teacherCanReadClass(env.DB, result.context, schoolId, sessionId, classId, armId))) {
         return json({ error: "class_assignment_required" }, 403);
@@ -159,8 +165,10 @@ export async function handleStudentApiRequest({ request, env, auth }) {
       if (status) { where.push("st.status = ?"); values.push(status); }
       if (search) {
         if (search.length > 100) return json({ error: "invalid_search" }, 400);
-        where.push("(st.admission_number LIKE ? OR st.first_name LIKE ? OR st.middle_name LIKE ? OR st.last_name LIKE ?)");
-        const term = "%" + search.replace(/[\%_]/g, "\$&") + "%";
+        // SQLite LIKE has no default escape character, so declare one and
+        // escape the wildcard characters (and the escape character itself).
+        where.push("(st.admission_number LIKE ? ESCAPE '\\' OR st.first_name LIKE ? ESCAPE '\\' OR st.middle_name LIKE ? ESCAPE '\\' OR st.last_name LIKE ? ESCAPE '\\')");
+        const term = "%" + search.replace(/[\\%_]/g, "\\$&") + "%";
         values.push(term, term, term, term);
       }
       if (sessionId || classId || armId) {

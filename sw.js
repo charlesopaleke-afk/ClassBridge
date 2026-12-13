@@ -1,5 +1,5 @@
-const CACHE_NAME = "classbridge-shell-v5";
-const APP_SHELL = ["/", "/index.html", "/app.css", "/app.js", "/auth-portal.mjs", "/report-card-engine.mjs", "/manifest.webmanifest", "/icon.svg"];
+const CACHE_NAME = "classbridge-shell-v6";
+const APP_SHELL = ["/", "/index.html", "/app.css", "/app.js", "/auth-portal.mjs", "/report-card-engine.mjs", "/nigeria-defaults.mjs", "/manifest.webmanifest", "/icon.svg"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_SHELL)));

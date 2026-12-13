@@ -14,6 +14,7 @@ const publicFiles = [
   "auth-portal.mjs",
   "_worker.js",
   "report-card-engine.mjs",
+  "nigeria-defaults.mjs",
   "manifest.webmanifest",
   "icon.svg",
   "sw.js"
