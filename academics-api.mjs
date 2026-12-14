@@ -1,7 +1,7 @@
 import { resolveAuthenticatedSchoolContext } from "./auth-context.mjs";
 import { requirePermission } from "./authorization.mjs";
 import { json, trustedOrigin, readJson, cleanText, safeId } from "./api-common.mjs";
-import { LEVELS, DEFAULT_SUBJECTS, TERMS, academicSessionFor } from "./nigeria-defaults.mjs";
+import { LEVELS, DEFAULT_SUBJECTS, TERMS, STANDARD_GRADE_BANDS, academicSessionFor } from "./nigeria-defaults.mjs";
 
 // Parents and students never browse school structure; staff roles do.
 const STAFF_ROLES = new Set(["school_admin", "principal", "head_teacher", "teacher", "limited_support"]);
@@ -155,6 +155,13 @@ export async function handleAcademicsApiRequest({ request, env, auth }) {
         "INSERT OR IGNORE INTO subjects (id, school_id, level_id, code, name, is_active, created_at) SELECT ?, ?, (SELECT id FROM school_levels WHERE school_id = ? AND name = ?), ?, ?, 1, ?"
       ).bind(crypto.randomUUID(), schoolId, schoolId, subject.level, subject.code, subject.name, now));
     }
+    // Active grading scheme (A-F). Band maximums stop just below the next band's minimum.
+    statements.push(env.DB.prepare(
+      "INSERT OR IGNORE INTO grading_schemes (id, school_id, name, version, status, rounding_policy, created_at, activated_at) VALUES (?, ?, 'Standard A-F', 1, 'active', 'half_up', ?, ?)"
+    ).bind(crypto.randomUUID(), schoolId, now, now));
+    STANDARD_GRADE_BANDS.forEach((band, index) => statements.push(env.DB.prepare(
+      "INSERT OR IGNORE INTO grade_bands (id, school_id, grading_scheme_id, min_score, max_score, grade_label, remark, sort_order) SELECT ?, school_id, id, ?, ?, ?, ?, ? FROM grading_schemes WHERE school_id = ? AND name = 'Standard A-F' AND version = 1"
+    ).bind(crypto.randomUUID(), band.min, index === 0 ? 100 : STANDARD_GRADE_BANDS[index - 1].min - 0.01, band.grade, band.remark, index + 1, schoolId)));
     statements.push(audit(env.DB, { ...common, action: "academics.nigerian_setup_applied", entityType: "school", entityId: schoolId,
       metadata: { classes: order, subjects: DEFAULT_SUBJECTS.length, session: sessionName } }));
     try {
